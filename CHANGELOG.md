@@ -36,6 +36,8 @@ This changelog keeps track of work items that have been completed and are ready 
 
 ### New
 
+- **Interceptor**: Add `KEDA_HTTP_LOAD_BALANCING` environment variable (`random` | `least-request`, default `random`). With `least-request`, direct-pod routing picks two random ready pods and sends the request to the one with fewer in-flight requests from the same interceptor replica ([#1824](https://github.com/kedacore/http-add-on/issues/1824))
+
 ### Improvements
 
 - **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
