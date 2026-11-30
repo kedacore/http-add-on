@@ -55,6 +55,7 @@ This changelog keeps track of work items that have been completed and are ready 
 - **Operator**: Respect an explicit `--metrics-bind-address` when `--metrics-secure` is set instead of always binding to `:8443` ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
 - **Scaler**: Fall back to the default rate window and granularity for sub-second granularities and windows above 24h instead of crashing or exhausting memory ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
 - **Scaler**: Reject `GetMetrics` requests without a `scaledObjectRef` instead of crashing ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
+- **Scaler**: Shut down gracefully: keep serving for `KEDA_HTTP_SHUTDOWN_DELAY` (default `5s`) after SIGTERM, then end open streams and exit cleanly ([#1839](https://github.com/kedacore/http-add-on/issues/1839))
 
 ### Deprecations
 
