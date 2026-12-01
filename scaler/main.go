@@ -103,7 +103,7 @@ func run() error {
 
 	pinger := newQueuePinger(ctrl.Log, k8s.EndpointsFuncForControllerClient(ctrlCache), namespace, svcName, deplName, targetPortStr, cfg.QueueTickDuration, instruments)
 
-	ctx := ctrl.SetupSignalHandler()
+	ctx := delayCancel(ctrl.SetupSignalHandler(), cfg.ShutdownDelay)
 	ctx = util.ContextWithLogger(ctx, setupLog)
 
 	eg, ctx := errgroup.WithContext(ctx)
@@ -163,7 +163,12 @@ func run() error {
 	eg.Go(func() error {
 		setupLog.Info("starting the grpc server")
 
-		if err := startGrpcServer(ctx, cfg, ctrl.Log, pinger, handler); !util.IsIgnoredErr(err) {
+		lis, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", cfg.GRPCPort))
+		if err != nil {
+			return fmt.Errorf("grpc server: %w", err)
+		}
+
+		if err := startGrpcServer(ctx, lis, cfg, ctrl.Log, pinger, handler); !util.IsIgnoredErr(err) {
 			return fmt.Errorf("grpc server: %w", err)
 		}
 
@@ -187,6 +192,22 @@ func run() error {
 
 	setupLog.Info("Bye!")
 	return nil
+}
+
+// delayCancel returns a context that is done delay after parent is done.
+func delayCancel(parent context.Context, delay time.Duration) context.Context {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(parent))
+
+	go func() {
+		<-parent.Done()
+		if delay > 0 {
+			setupLog.Info("shutdown: delaying shutdown while still serving", "delay", delay)
+			time.Sleep(delay)
+		}
+		cancel()
+	}()
+
+	return ctx
 }
 
 // watchScalingMetricSources notifies the handler whenever a resource holding
@@ -256,14 +277,8 @@ func objectNamespacedName(obj any) (types.NamespacedName, error) {
 	return types.NamespacedName{Namespace: namespace, Name: name}, nil
 }
 
-func startGrpcServer(ctx context.Context, cfg config, lggr logr.Logger, pinger *queuePinger, handler *scalerHandler) error {
-	addr := fmt.Sprintf("0.0.0.0:%d", cfg.GRPCPort)
-	lggr.Info("starting grpc server", "address", addr)
-
-	lis, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
+func startGrpcServer(ctx context.Context, lis net.Listener, cfg config, lggr logr.Logger, pinger *queuePinger, handler *scalerHandler) error {
+	lggr.Info("starting grpc server", "address", lis.Addr().String())
 
 	var grpcOpts []grpc.ServerOption
 	if cfg.Tracing.Enabled {
@@ -306,6 +321,7 @@ func startGrpcServer(ctx context.Context, cfg config, lggr logr.Logger, pinger *
 
 	go func() {
 		<-ctx.Done()
+		handler.endStreams()
 		grpcServer.GracefulStop()
 	}()
 
