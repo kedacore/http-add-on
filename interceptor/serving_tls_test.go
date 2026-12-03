@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/go-logr/logr"
@@ -88,9 +89,14 @@ func TestBuildServingTLSConfig_NoDefaultCert(t *testing.T) {
 		t.Fatalf("failed to build TLS config: %v", err)
 	}
 
-	_, err = tlsCfg.GetCertificate(&tls.ClientHelloInfo{ServerName: "any.com"})
+	// crypto/tls passes the ClientHello SNI bytes through unchecked, and
+	// net/http logs the handshake error verbatim, so the name is quoted.
+	_, err = tlsCfg.GetCertificate(&tls.ClientHelloInfo{ServerName: "any.com\nforged"})
 	if err == nil {
-		t.Error("expected error for unknown host with no default cert")
+		t.Fatal("expected error for unknown host with no default cert")
+	}
+	if strings.Contains(err.Error(), "\n") {
+		t.Errorf("error message contains a raw newline: %q", err)
 	}
 }
 
