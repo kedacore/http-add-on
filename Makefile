@@ -256,14 +256,19 @@ publish-scaler:
 
 publish: publish-operator publish-interceptor publish-scaler
 
+# release pins the images published by `make publish`; rebuilding them here would
+# push digests behind the same tags that no attestation or signature covers.
 release: manifests $(KUSTOMIZE) ## Produce new KEDA Http Add-on release in keda-add-ons-http-$(VERSION).yaml file.
 	$(KUSTOMIZE) build config/crd > keda-add-ons-http-$(VERSION).yaml
-	echo '---' >> keda-add-ons-http-$(VERSION).yaml
-	$(KUSTOMIZE) build config/operator | KO_DOCKER_REPO=$(IMAGE_OPERATOR) ko resolve --bare --platform=$(KO_RELEASE_PLATFORMS) --tags=$(VERSION) -f - >> keda-add-ons-http-$(VERSION).yaml
-	echo '---' >> keda-add-ons-http-$(VERSION).yaml
-	$(KUSTOMIZE) build config/interceptor | KO_DOCKER_REPO=$(IMAGE_INTERCEPTOR) ko resolve --bare --platform=$(KO_RELEASE_PLATFORMS) --tags=$(VERSION) -f - >> keda-add-ons-http-$(VERSION).yaml
-	echo '---' >> keda-add-ons-http-$(VERSION).yaml
-	$(KUSTOMIZE) build config/scaler | KO_DOCKER_REPO=$(IMAGE_SCALER) ko resolve --bare --platform=$(KO_RELEASE_PLATFORMS) --tags=$(VERSION) -f - >> keda-add-ons-http-$(VERSION).yaml
+	for component in operator interceptor scaler; do \
+		test -s $$component.digest || { echo "$$component.digest is missing, run 'make publish' first" >&2; exit 1; }; \
+		ref=$$(cat $$component.digest); \
+		echo '---' >> keda-add-ons-http-$(VERSION).yaml; \
+		$(KUSTOMIZE) build config/$$component \
+			| sed "s|ko://github.com/kedacore/http-add-on/$$component|$${ref%@*}:$(VERSION)@$${ref##*@}|g" \
+			>> keda-add-ons-http-$(VERSION).yaml; \
+	done
+	@! grep -q 'ko://' keda-add-ons-http-$(VERSION).yaml || { echo "release manifests still contain unresolved ko:// references" >&2; exit 1; }
 	$(KUSTOMIZE) build config/crd > keda-add-ons-http-$(VERSION)-crds.yaml
 
 sign-images: ## Sign KEDA images published on GitHub Container Registry
