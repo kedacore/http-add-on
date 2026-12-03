@@ -63,7 +63,7 @@ func BuildServingTLSConfig(opts ServingTLSOptions, policy kedatls.Policy, logger
 		if watcher != nil {
 			return watcher.GetCertificate(hello)
 		}
-		return nil, fmt.Errorf("no certificate found for %s", hello.ServerName)
+		return nil, fmt.Errorf("no certificate found for %q", hello.ServerName)
 	}
 	servingTLS.Certificates = slices.Collect(maps.Values(uriDomainsToCerts))
 	return servingTLS, watcher, nil
