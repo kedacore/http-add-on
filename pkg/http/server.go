@@ -18,7 +18,10 @@ type ServerConfig struct {
 	Handler      http.Handler
 	TLSConfig    *tls.Config
 	DrainTimeout time.Duration
-	Draining     *atomic.Bool
+	// IdleTimeout is how long an idle keep-alive connection is kept open. If 0,
+	// idle connections are kept open indefinitely.
+	IdleTimeout time.Duration
+	Draining    *atomic.Bool
 }
 
 // ServeContext creates a TCP listener on Addr and serves HTTP(S) requests
@@ -74,6 +77,7 @@ func serve(ctx context.Context, ln net.Listener, cfg ServerConfig) error {
 		TLSConfig:         cfg.TLSConfig,
 		Protocols:         &protocols,
 		ReadHeaderTimeout: time.Minute, // mitigate Slowloris attacks
+		IdleTimeout:       cfg.IdleTimeout,
 		BaseContext: func(_ net.Listener) context.Context {
 			return baseCtx
 		},
