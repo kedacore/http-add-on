@@ -37,6 +37,7 @@ This changelog keeps track of work items that have been completed and are ready 
 ### New
 
 - **General**: Add NetworkPolicy examples for securing KEDA HTTP Add-on components ([#1602](https://github.com/kedacore/http-add-on/issues/1602))
+- **General**: Add `KEDA_HTTP_IDLE_TIMEOUT` and `KEDA_HTTP_SCALER_IDLE_TIMEOUT` (default `5m`, `0` disables) to close idle keep-alive connections on the interceptor and scaler listeners instead of holding them open indefinitely ([#1841](https://github.com/kedacore/http-add-on/issues/1841))
 
 ### Improvements
 
