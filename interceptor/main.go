@@ -204,7 +204,7 @@ func run() error {
 	// that serves the queue size API
 	infraEg.Go(func() error {
 		setupLog.Info("starting the admin server", "port", servingCfg.AdminPort)
-		if err := runAdminServer(infraCtx, ctrl.Log, servingCfg.AdminPort, queues, probeHandler); !util.IsIgnoredErr(err) {
+		if err := runAdminServer(infraCtx, ctrl.Log, servingCfg.AdminPort, servingCfg.IdleTimeout, queues, probeHandler); !util.IsIgnoredErr(err) {
 			return fmt.Errorf("admin server: %w", err)
 		}
 		return nil
@@ -214,7 +214,7 @@ func run() error {
 		// start the prometheus compatible metrics server
 		// serves a prometheus compatible metrics endpoint on the configured port
 		infraEg.Go(func() error {
-			if err := runMetricsServer(infraCtx, ctrl.Log, metricsCfg); !util.IsIgnoredErr(err) {
+			if err := runMetricsServer(infraCtx, ctrl.Log, metricsCfg, servingCfg.IdleTimeout); !util.IsIgnoredErr(err) {
 				return fmt.Errorf("metrics server: %w", err)
 			}
 			return nil
@@ -225,8 +225,9 @@ func run() error {
 		infraEg.Go(func() error {
 			setupLog.Info("enabling pprof for profiling", "address", servingCfg.ProfilingAddr)
 			if err := kedahttp.ServeContext(infraCtx, kedahttp.ServerConfig{
-				Addr:    servingCfg.ProfilingAddr,
-				Handler: http.DefaultServeMux,
+				Addr:        servingCfg.ProfilingAddr,
+				Handler:     http.DefaultServeMux,
+				IdleTimeout: servingCfg.IdleTimeout,
 			}); !util.IsIgnoredErr(err) {
 				return fmt.Errorf("pprof server: %w", err)
 			}
@@ -329,6 +330,7 @@ func runAdminServer(
 	ctx context.Context,
 	lggr logr.Logger,
 	port int,
+	idleTimeout time.Duration,
 	q queue.Counter,
 	probeHandler *handler.Probe,
 ) error {
@@ -339,8 +341,9 @@ func runAdminServer(
 	addr := fmt.Sprintf("0.0.0.0:%d", port)
 	lggr.Info("admin server starting", "address", addr)
 	return kedahttp.ServeContext(ctx, kedahttp.ServerConfig{
-		Addr:    addr,
-		Handler: adminHandler,
+		Addr:        addr,
+		Handler:     adminHandler,
+		IdleTimeout: idleTimeout,
 	})
 }
 
@@ -348,14 +351,16 @@ func runMetricsServer(
 	ctx context.Context,
 	lggr logr.Logger,
 	metricsCfg config.Metrics,
+	idleTimeout time.Duration,
 ) error {
 	lggr.Info("starting the prometheus metrics server", "port", metricsCfg.OtelPrometheusExporterPort, "path", "/metrics")
 	addr := fmt.Sprintf("0.0.0.0:%d", metricsCfg.OtelPrometheusExporterPort)
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.Handler())
 	return kedahttp.ServeContext(ctx, kedahttp.ServerConfig{
-		Addr:    addr,
-		Handler: mux,
+		Addr:        addr,
+		Handler:     mux,
+		IdleTimeout: idleTimeout,
 	})
 }
 
@@ -397,6 +402,7 @@ func runProxyServer(
 		Handler:      rootHandler,
 		TLSConfig:    servingTLS,
 		DrainTimeout: serving.DrainTimeout,
+		IdleTimeout:  serving.IdleTimeout,
 		Draining:     draining,
 	})
 }
