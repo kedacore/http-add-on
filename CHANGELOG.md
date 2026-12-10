@@ -10,6 +10,7 @@ This changelog keeps track of work items that have been completed and are ready 
 ## History
 
 - [Unreleased](#unreleased)
+- [v0.16.1](#v0161)
 - [v0.16.0](#v0160)
 - [v0.15.0](#v0150)
 - [v0.14.0](#v0140)
@@ -32,11 +33,8 @@ This changelog keeps track of work items that have been completed and are ready 
 
 - **General**: Remove the deprecated HTTPScaledObject (v1alpha1) API; use InterceptorRoute instead. ([#1596](https://github.com/kedacore/http-add-on/issues/1596))
 - **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
-- **General**: Validate InterceptorRoute sizes and durations: at most 16 rules, 16 hosts (253 characters each), 64 paths (1024 characters each) and 16 headers per rule, and at most 16 static routes with at most 16 rules each; timeouts must be valid non-negative durations, `requestRate.granularity` at least 1s and `requestRate.window` at most 24h. Existing objects are kept but must comply when the affected fields are changed ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
 
 ### New
-
-- **General**: Add NetworkPolicy examples for securing KEDA HTTP Add-on components ([#1602](https://github.com/kedacore/http-add-on/issues/1602))
 
 ### Improvements
 
@@ -45,6 +43,27 @@ This changelog keeps track of work items that have been completed and are ready 
 ### Fixes
 
 - **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
+
+### Deprecations
+
+- **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
+
+### Other
+
+- **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
+
+## v0.16.1
+
+### New
+
+- **General**: Add NetworkPolicy examples for securing KEDA HTTP Add-on components ([#1602](https://github.com/kedacore/http-add-on/issues/1602))
+
+### Improvements
+
+- **General**: Validate InterceptorRoute sizes and durations: at most 16 rules, 16 hosts (253 characters each), 64 paths (1024 characters each) and 16 headers per rule, and at most 16 static routes with at most 16 rules each; timeouts must be valid non-negative durations, `requestRate.granularity` at least 1s and `requestRate.window` at most 24h. Existing objects are kept but must comply when the affected fields are changed ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
+
+### Fixes
+
 - **Interceptor**: Allow `coldStart.maxPendingRequests: 0` to disable the pending-request limit for an individual route, overriding the global limit. ([#1801](https://github.com/kedacore/http-add-on/issues/1801))
 - **Interceptor**: Apply the outbound TLS configuration to HTTPS backends reached through an `HTTPS_PROXY` ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
 - **Interceptor**: Fall back to a shorter matching path prefix when a longer prefix exists only for other headers, instead of returning `404` ([#1834](https://github.com/kedacore/http-add-on/pull/1834))
@@ -55,15 +74,6 @@ This changelog keeps track of work items that have been completed and are ready 
 - **Operator**: Respect an explicit `--metrics-bind-address` when `--metrics-secure` is set instead of always binding to `:8443` ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
 - **Scaler**: Fall back to the default rate window and granularity for sub-second granularities and windows above 24h instead of crashing or exhausting memory ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
 - **Scaler**: Reject `GetMetrics` requests without a `scaledObjectRef` instead of crashing ([#1817](https://github.com/kedacore/http-add-on/issues/1817))
-
-### Deprecations
-
-- **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
-
-### Other
-
-- **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
-
 ## v0.16.0
 
 ### New
