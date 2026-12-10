@@ -8,7 +8,6 @@ import (
 
 	"github.com/go-logr/logr"
 	discov1 "k8s.io/api/discovery/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/kedacore/http-add-on/interceptor/config"
@@ -57,17 +56,15 @@ func FuzzProxyHandler(f *testing.F) {
 
 	readyCache := k8s.NewReadyEndpointsCache(logr.Discard())
 	readyCache.Update(fuzzServiceKey, []*discov1.EndpointSlice{{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "fuzz-slice",
-			Namespace: "fuzz-ns",
-			Labels:    map[string]string{discov1.LabelServiceName: "fuzz-service"},
-		},
+		Name:      "fuzz-slice",
+		Namespace: "fuzz-ns",
+		Labels:    map[string]string{discov1.LabelServiceName: "fuzz-service"},
 		Endpoints: []discov1.Endpoint{{Addresses: []string{"1.2.3.4"}}},
 	}})
 
 	routingTable := routingtest.NewTable()
 	routingTable.Memory[fuzzHost] = &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "fuzz-ir", Namespace: "fuzz-ns"},
+		Name: "fuzz-ir", Namespace: "fuzz-ns",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{Service: "fuzz-service", Port: 80},
 		},

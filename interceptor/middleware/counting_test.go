@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/go-logr/logr"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/kedacore/http-add-on/interceptor/metrics"
 	httpv1beta1 "github.com/kedacore/http-add-on/operator/apis/http/v1beta1"
@@ -16,9 +15,7 @@ import (
 
 func TestCounting_ConcurrencyTracking(t *testing.T) {
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "test-route",
-		},
+		Name: "test-route",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: "test-svc",

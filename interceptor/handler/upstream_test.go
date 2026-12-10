@@ -645,10 +645,8 @@ func TestUpstream_AppProtocolTransportSelection(t *testing.T) {
 			}
 
 			fakeClient := newFakeClient(corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-svc",
-					Namespace: "default",
-				},
+				Name:      "test-svc",
+				Namespace: "default",
 				Spec: corev1.ServiceSpec{
 					Ports: []corev1.ServicePort{{
 						Name:        "grpc",
@@ -659,10 +657,8 @@ func TestUpstream_AppProtocolTransportSelection(t *testing.T) {
 			})
 
 			ir := &httpv1beta1.InterceptorRoute{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-ir",
-					Namespace: "default",
-				},
+				Name:      "test-ir",
+				Namespace: "default",
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target: httpv1beta1.TargetRef{
 						Service: "test-svc",
@@ -708,10 +704,8 @@ func TestUpstream_AppProtocolFallbackOnMissingService(t *testing.T) {
 	fakeClient := newFakeClient()
 
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-ir",
-			Namespace: "default",
-		},
+		Name:      "test-ir",
+		Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: "missing-svc",

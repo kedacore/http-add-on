@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"testing"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	httpv1beta1 "github.com/kedacore/http-add-on/operator/apis/http/v1beta1"
 )
 
@@ -13,7 +11,7 @@ import (
 func fuzzTableMemory() *TableMemory {
 	routes := []*httpv1beta1.InterceptorRoute{
 		{
-			ObjectMeta: metav1.ObjectMeta{Name: "exact-host"},
+			Name: "exact-host",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{
 					Hosts: []string{"example.com"},
@@ -22,7 +20,7 @@ func fuzzTableMemory() *TableMemory {
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{Name: "wildcard-host"},
+			Name: "wildcard-host",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{
 					Hosts: []string{"*.example.com"},
@@ -30,7 +28,7 @@ func fuzzTableMemory() *TableMemory {
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{Name: "catch-all"},
+			Name: "catch-all",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{
 					Hosts: []string{"*"},
@@ -39,7 +37,7 @@ func fuzzTableMemory() *TableMemory {
 			},
 		},
 		{
-			ObjectMeta: metav1.ObjectMeta{Name: "with-headers"},
+			Name: "with-headers",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{
 					Hosts:   []string{"headers.example.com"},

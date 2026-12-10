@@ -59,13 +59,13 @@ func TestTableRoute_NilRequest(t *testing.T) {
 
 func TestTableRoute(t *testing.T) {
 	first := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "first", Namespace: "default"},
+		Name: "first", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"first.example.com"}}},
 		},
 	}
 	second := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "second", Namespace: "default"},
+		Name: "second", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"second.example.com"}}},
 		},
@@ -107,13 +107,13 @@ func TestTableRoute(t *testing.T) {
 
 func TestTableRoute_CaseInsensitiveHost(t *testing.T) {
 	exact := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "exact", Namespace: "default"},
+		Name: "exact", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"Api.Example.com"}}},
 		},
 	}
 	wildcard := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "wildcard", Namespace: "default"},
+		Name: "wildcard", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.apps.example.com"}}},
 		},
@@ -189,7 +189,7 @@ func TestTableHealthCheck(t *testing.T) {
 
 func TestTableSignal_TriggersRefresh(t *testing.T) {
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "initial", Namespace: "default"},
+		Name: "initial", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"initial.example.com"}}},
 		},
@@ -210,7 +210,7 @@ func TestTableSignal_TriggersRefresh(t *testing.T) {
 
 	// Add a new object directly to the fake client
 	newIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "new-object", Namespace: "default"},
+		Name: "new-object", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"new.example.com"}}},
 		},
@@ -277,7 +277,7 @@ func TestTableRefreshMemory_CancelsOnContextDone(t *testing.T) {
 
 func TestTableQueueCounterIntegration(t *testing.T) {
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-ir", Namespace: "default"},
+		Name: "test-ir", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"example.com"}}},
 			ScalingMetric: httpv1beta1.ScalingMetricSpec{
@@ -308,7 +308,7 @@ func TestTableQueueCounterIntegration(t *testing.T) {
 
 func TestTableSignal_DeletedObjectBecomesUnroutable(t *testing.T) {
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "to-delete", Namespace: "default"},
+		Name: "to-delete", Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"delete.example.com"}}},
 		},

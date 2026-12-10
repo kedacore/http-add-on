@@ -4,15 +4,13 @@ import (
 	"strconv"
 	"testing"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	httpv1beta1 "github.com/kedacore/http-add-on/operator/apis/http/v1beta1"
 )
 
 func BenchmarkExactMatch(b *testing.B) {
 	b.Run("SingleRoute", func(b *testing.B) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "exact"},
+			Name: "exact",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"foo.example.com"}}},
 			},
@@ -36,7 +34,7 @@ func BenchmarkExactMatch(b *testing.B) {
 func BenchmarkWildcard(b *testing.B) {
 	b.Run("1Subdomain", func(b *testing.B) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "wildcard"},
+			Name: "wildcard",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.example.com"}}},
 			},
@@ -50,7 +48,7 @@ func BenchmarkWildcard(b *testing.B) {
 
 	b.Run("3Subdomains", func(b *testing.B) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "wildcard"},
+			Name: "wildcard",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.example.com"}}},
 			},
@@ -64,7 +62,7 @@ func BenchmarkWildcard(b *testing.B) {
 
 	b.Run("5Subdomains", func(b *testing.B) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "wildcard"},
+			Name: "wildcard",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.example.com"}}},
 			},
@@ -79,7 +77,7 @@ func BenchmarkWildcard(b *testing.B) {
 	b.Run("Among100Routes", func(b *testing.B) {
 		tm := setup100ExactRoutes()
 		wildcardIR := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "wildcard"},
+			Name: "wildcard",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.other.com"}}},
 			},
@@ -95,7 +93,7 @@ func BenchmarkWildcard(b *testing.B) {
 func BenchmarkCatchAll(b *testing.B) {
 	b.Run("SingleRoute", func(b *testing.B) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "catchall"},
+			Name: "catchall",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*"}}},
 			},
@@ -110,7 +108,7 @@ func BenchmarkCatchAll(b *testing.B) {
 	b.Run("Among100Routes", func(b *testing.B) {
 		tm := setup100ExactRoutes()
 		catchAllIR := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "catchall"},
+			Name: "catchall",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*"}}},
 			},
@@ -126,7 +124,7 @@ func BenchmarkCatchAll(b *testing.B) {
 func BenchmarkNoMatch(b *testing.B) {
 	b.Run("SingleRoute", func(b *testing.B) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "exact"},
+			Name: "exact",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"foo.example.com"}}},
 			},
@@ -151,7 +149,7 @@ func setup100ExactRoutes() *TableMemory {
 	tm := NewTableMemory()
 	for i := range 100 {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "exact-" + strconv.Itoa(i)},
+			Name: "exact-" + strconv.Itoa(i),
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"host" + strconv.Itoa(i) + ".example.com"}}},
 			},

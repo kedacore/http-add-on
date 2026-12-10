@@ -7,7 +7,6 @@ import (
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -147,8 +146,8 @@ func TestStaticRouting_StaticResponse(t *testing.T) {
 				},
 			}},
 			configMap: &corev1.ConfigMap{
-				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "pages"},
-				Data:       map[string]string{"status.html": "<h1>Down</h1>"},
+				Namespace: testNamespace, Name: "pages",
+				Data: map[string]string{"status.html": "<h1>Down</h1>"},
 			},
 			path:     "/healthz",
 			wantBody: "<h1>Down</h1>",
@@ -279,7 +278,7 @@ func TestMatchStaticRoute(t *testing.T) {
 
 func staticRouteIR(routes ...httpv1beta1.StaticRoute) *httpv1beta1.InterceptorRoute {
 	return &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
+		Namespace: testNamespace,
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target:       httpv1beta1.TargetRef{Service: testService},
 			StaticRoutes: routes,

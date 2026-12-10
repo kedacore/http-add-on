@@ -13,7 +13,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -56,10 +55,8 @@ func newFakeClient(objs ...runtime.Object) client.Client {
 
 func newTestInterceptorRoute(scalingMetric httpv1beta1.ScalingMetricSpec) *httpv1beta1.InterceptorRoute {
 	return &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testIRName,
-			Namespace: testIRNamespace,
-		},
+		Name:      testIRName,
+		Namespace: testIRNamespace,
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: "test-svc",

@@ -15,7 +15,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sync/errgroup"
 	discov1 "k8s.io/api/discovery/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/kedacore/http-add-on/interceptor/config"
@@ -54,11 +53,9 @@ func TestIntegrationHappyPath(t *testing.T) {
 
 	h.readyCache.Update(target.Namespace+"/"+serviceName, []*discov1.EndpointSlice{
 		{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      serviceName + "-slice",
-				Namespace: target.Namespace,
-				Labels:    map[string]string{discov1.LabelServiceName: serviceName},
-			},
+			Name:        serviceName + "-slice",
+			Namespace:   target.Namespace,
+			Labels:      map[string]string{discov1.LabelServiceName: serviceName},
 			AddressType: discov1.AddressTypeIPv4,
 			Endpoints:   []discov1.Endpoint{{Addresses: []string{"1.2.3.4"}}},
 		},
@@ -186,11 +183,9 @@ func TestIntegrationWaitReplicas(t *testing.T) {
 
 		h.readyCache.Update(target.Namespace+"/"+serviceName, []*discov1.EndpointSlice{
 			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      serviceName + "-slice",
-					Namespace: target.Namespace,
-					Labels:    map[string]string{discov1.LabelServiceName: serviceName},
-				},
+				Name:        serviceName + "-slice",
+				Namespace:   target.Namespace,
+				Labels:      map[string]string{discov1.LabelServiceName: serviceName},
 				AddressType: discov1.AddressTypeIPv4,
 				Endpoints:   []discov1.Endpoint{{Addresses: []string{"1.2.3.4"}}},
 			},
@@ -322,9 +317,7 @@ func targetFromURL(
 	service string,
 ) *httpv1beta1.InterceptorRoute {
 	return &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "test-namespace",
-		},
+		Namespace: "test-namespace",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: service,

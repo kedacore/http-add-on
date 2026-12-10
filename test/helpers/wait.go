@@ -8,7 +8,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/e2e-framework/klient/k8s"
 	"sigs.k8s.io/e2e-framework/klient/wait"
 	"sigs.k8s.io/e2e-framework/klient/wait/conditions"
@@ -24,10 +23,8 @@ func (f *Framework) WaitForReplicas(app *TestApp, expected int32) {
 	f.t.Helper()
 
 	dep := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      app.Name,
-			Namespace: app.Namespace,
-		},
+		Name:      app.Name,
+		Namespace: app.Namespace,
 	}
 
 	err := wait.For(
@@ -48,10 +45,8 @@ func (f *Framework) WaitForMinReplicas(app *TestApp, minReplicas int32) {
 	f.t.Helper()
 
 	dep := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      app.Name,
-			Namespace: app.Namespace,
-		},
+		Name:      app.Name,
+		Namespace: app.Namespace,
 	}
 
 	err := wait.For(
@@ -76,10 +71,8 @@ func (f *Framework) WaitForHPAMetricTarget(soName string, expected int32) {
 	want := resource.NewMilliQuantity(int64(expected)*1000, resource.DecimalSI)
 
 	hpa := &autoscalingv2.HorizontalPodAutoscaler{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      hpaName,
-			Namespace: f.namespace,
-		},
+		Name:      hpaName,
+		Namespace: f.namespace,
 	}
 
 	err := wait.For(
