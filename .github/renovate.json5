@@ -5,7 +5,8 @@
     "config:best-practices",
     "customManagers:githubActionsVersions",
     "customManagers:makefileVersions",
-    "schedule:monthly",
+    // A full day on the 1st so the ~4-hourly hosted app can't miss the window.
+    schedule: ["* 0-23 1 * *"],
     ":gitSignOff",
     ":prHourlyLimitNone",
   ],
