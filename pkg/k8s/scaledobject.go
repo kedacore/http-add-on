@@ -2,7 +2,6 @@ package k8s
 
 import (
 	kedav1alpha1 "github.com/kedacore/keda/v2/apis/keda/v1alpha1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/kedacore/http-add-on/operator/apis/http/v1alpha1"
 )
@@ -30,16 +29,12 @@ func NewScaledObject(
 	initialCooldownPeriod *int32,
 ) *kedav1alpha1.ScaledObject {
 	return &kedav1alpha1.ScaledObject{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: kedav1alpha1.SchemeGroupVersion.Identifier(),
-			Kind:       ObjectKind(&kedav1alpha1.ScaledObject{}),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace:   namespace,
-			Name:        name,
-			Labels:      labels,
-			Annotations: annotations,
-		},
+		APIVersion:  kedav1alpha1.SchemeGroupVersion.Identifier(),
+		Kind:        ObjectKind(&kedav1alpha1.ScaledObject{}),
+		Namespace:   namespace,
+		Name:        name,
+		Labels:      labels,
+		Annotations: annotations,
 		Spec: kedav1alpha1.ScaledObjectSpec{
 			ScaleTargetRef: &kedav1alpha1.ScaleTarget{
 				APIVersion: workloadRef.APIVersion,

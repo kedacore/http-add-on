@@ -9,7 +9,6 @@ import (
 	"github.com/go-logr/logr"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -56,7 +55,7 @@ func TestColdStart_BackendNotReady(t *testing.T) {
 		readyCache := k8s.NewReadyEndpointsCache(logr.Discard())
 
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
+			Namespace: testNamespace,
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Target: httpv1beta1.TargetRef{Service: testService},
 			},
@@ -217,7 +216,7 @@ func TestColdStart_PendingLimitOptIn(t *testing.T) {
 			readyCache := k8s.NewReadyEndpointsCache(logr.Discard())
 
 			ir := &httpv1beta1.InterceptorRoute{
-				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
+				Namespace: testNamespace,
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target:    httpv1beta1.TargetRef{Service: testService},
 					ColdStart: tc.coldStart,
@@ -338,7 +337,7 @@ func TestColdStart_PendingLimit(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			ir := &httpv1beta1.InterceptorRoute{
-				ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-route"},
+				Namespace: testNamespace, Name: "test-route",
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target:    httpv1beta1.TargetRef{Service: testService},
 					ColdStart: tc.coldStart,
@@ -403,7 +402,7 @@ func TestColdStart_RecordsRejectionMetric(t *testing.T) {
 	instruments, reader := testInstruments(t)
 
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "test-route"},
+		Namespace: testNamespace, Name: "test-route",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{Service: testService},
 		},
@@ -459,7 +458,7 @@ func TestColdStart_RecordsRejectionMetric(t *testing.T) {
 
 func TestColdStart_ConfigMapLookup(t *testing.T) {
 	cm := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace, Name: "pages"},
+		Namespace: testNamespace, Name: "pages",
 		Data: map[string]string{
 			"index.html": "<h1>Loading</h1>",
 			"styles.css": "body { color: red }",
@@ -569,7 +568,7 @@ func TestConfigMapKeyFromPath(t *testing.T) {
 
 func placeholderIR(resp *httpv1beta1.StaticResponse) *httpv1beta1.InterceptorRoute {
 	return &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
+		Namespace: testNamespace,
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{Service: testService},
 			ColdStart: &httpv1beta1.ColdStartSpec{

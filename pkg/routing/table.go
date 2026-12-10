@@ -86,11 +86,9 @@ func (t *table) refreshMemory(ctx context.Context) error {
 
 			// Create an IR from the HTTPSO to simplify the whole routing logic
 			ir := &httpv1beta1.InterceptorRoute{
-				ObjectMeta: metav1.ObjectMeta{
-					CreationTimestamp: httpso.CreationTimestamp,
-					Name:              httpso.Name,
-					Namespace:         httpso.Namespace,
-				},
+				CreationTimestamp: httpso.CreationTimestamp,
+				Name:              httpso.Name,
+				Namespace:         httpso.Namespace,
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target: httpv1beta1.TargetRef{
 						Port:     httpso.Spec.ScaleTargetRef.Port,

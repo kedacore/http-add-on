@@ -26,10 +26,8 @@ func TestInterceptorRouteReconcile_NotFound(t *testing.T) {
 	}
 
 	result, err := reconciler.Reconcile(t.Context(), ctrl.Request{
-		NamespacedName: types.NamespacedName{
-			Namespace: "default",
-			Name:      "does-not-exist",
-		},
+		Namespace: "default",
+		Name:      "does-not-exist",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -45,10 +43,8 @@ func TestInterceptorRouteReconcile_SetsReadyCondition(t *testing.T) {
 	utilruntime.Must(httpv1beta1.AddToScheme(scheme))
 
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "default",
-			Name:      "test-route",
-		},
+		Namespace: "default",
+		Name:      "test-route",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: "test-service",
