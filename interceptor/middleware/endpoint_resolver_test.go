@@ -632,7 +632,7 @@ func newRequest(t *testing.T, ir *httpv1beta1.InterceptorRoute) *http.Request {
 
 func defaultIR() *httpv1beta1.InterceptorRoute {
 	return &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Namespace: testNamespace},
+		Namespace: testNamespace,
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{Service: testService},
 		},

@@ -16,7 +16,6 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	discov1 "k8s.io/api/discovery/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/kedacore/http-add-on/interceptor/config"
@@ -39,11 +38,9 @@ const (
 )
 
 var testEndpointSlice = &discov1.EndpointSlice{
-	ObjectMeta: metav1.ObjectMeta{
-		Name:      "test-service-slice",
-		Namespace: "test-namespace",
-		Labels:    map[string]string{discov1.LabelServiceName: "test-service"},
-	},
+	Name:        "test-service-slice",
+	Namespace:   "test-namespace",
+	Labels:      map[string]string{discov1.LabelServiceName: "test-service"},
 	AddressType: discov1.AddressTypeIPv4,
 	Endpoints:   []discov1.Endpoint{{Addresses: []string{"1.2.3.4"}}},
 }
@@ -350,10 +347,8 @@ func newProxyTestHarness(t *testing.T, cfg harnessConfig) *proxyTestHarness {
 	// Create routing table
 	routingTable := routingtest.NewTable()
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-ir",
-			Namespace: "test-namespace",
-		},
+		Name:      "test-ir",
+		Namespace: "test-namespace",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: "test-service",

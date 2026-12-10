@@ -12,7 +12,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/portforward"
@@ -43,10 +42,8 @@ func registerInterceptorProxy(testenv env.Environment, interceptorPort int) {
 		client := cfg.Client()
 
 		ns := &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:   proxyNamespace,
-				Labels: e2eLabels,
-			},
+			Name:   proxyNamespace,
+			Labels: e2eLabels,
 		}
 		if err := client.Resources().Create(ctx, ns); err != nil && !errors.IsAlreadyExists(err) {
 			return ctx, fmt.Errorf("failed to create proxy namespace: %w", err)
@@ -55,10 +52,8 @@ func registerInterceptorProxy(testenv env.Environment, interceptorPort int) {
 		target := fmt.Sprintf("TCP:%s.%s.svc.cluster.local:%d", interceptorProxyService, AddonNamespace, interceptorPort)
 
 		pod := &corev1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				GenerateName: fmt.Sprintf("%s-to-%d-", proxyPodPrefix, proxyListenPort),
-				Namespace:    proxyNamespace,
-			},
+			GenerateName: fmt.Sprintf("%s-to-%d-", proxyPodPrefix, proxyListenPort),
+			Namespace:    proxyNamespace,
 			Spec: corev1.PodSpec{
 				Containers: []corev1.Container{{
 					Name:    "socat",
@@ -70,10 +65,8 @@ func registerInterceptorProxy(testenv env.Environment, interceptorPort int) {
 						ContainerPort: proxyListenPort,
 					}},
 					ReadinessProbe: &corev1.Probe{
-						ProbeHandler: corev1.ProbeHandler{
-							TCPSocket: &corev1.TCPSocketAction{
-								Port: intstr.FromInt32(proxyListenPort),
-							},
+						TCPSocket: &corev1.TCPSocketAction{
+							Port: intstr.FromInt32(proxyListenPort),
 						},
 						PeriodSeconds: 1,
 					},
@@ -117,7 +110,7 @@ func registerInterceptorProxy(testenv env.Environment, interceptorPort int) {
 
 		client := cfg.Client()
 		ns := &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{Name: proxyNamespace},
+			Name: proxyNamespace,
 		}
 		if err := client.Resources().Delete(ctx, ns); err != nil && !errors.IsNotFound(err) {
 			return ctx, fmt.Errorf("failed to delete proxy namespace: %w", err)

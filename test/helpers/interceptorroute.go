@@ -37,14 +37,10 @@ func (f *Framework) CreateInterceptorRouteNoWait(name string, app *TestApp, opts
 // newInterceptorRoute builds an InterceptorRoute struct with sensible e2e defaults.
 func (f *Framework) newInterceptorRoute(name string, app *TestApp, opts ...IROption) *httpv1beta1.InterceptorRoute {
 	ir := &httpv1beta1.InterceptorRoute{
-		TypeMeta: metav1.TypeMeta{
-			APIVersion: "http.keda.sh/v1beta1",
-			Kind:       "InterceptorRoute",
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: f.namespace,
-		},
+		APIVersion: "http.keda.sh/v1beta1",
+		Kind:       "InterceptorRoute",
+		Name:       name,
+		Namespace:  f.namespace,
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: app.Name,
@@ -190,10 +186,8 @@ func (f *Framework) waitForInterceptorRouteReady(ir *httpv1beta1.InterceptorRout
 	f.t.Helper()
 
 	obj := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ir.Name,
-			Namespace: ir.Namespace,
-		},
+		Name:      ir.Name,
+		Namespace: ir.Namespace,
 	}
 
 	err := wait.For(

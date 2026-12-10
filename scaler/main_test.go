@@ -3,7 +3,6 @@ package main
 import (
 	"testing"
 
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	toolscache "k8s.io/client-go/tools/cache"
 
@@ -59,7 +58,7 @@ func TestScalingMetricChanged(t *testing.T) {
 
 func TestObjectNamespacedName(t *testing.T) {
 	route := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "test-ns"},
+		Name: "test", Namespace: "test-ns",
 	}
 	want := types.NamespacedName{Name: route.Name, Namespace: route.Namespace}
 

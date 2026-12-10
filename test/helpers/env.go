@@ -18,7 +18,6 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apiserver/pkg/storage/names"
 	"sigs.k8s.io/e2e-framework/klient/k8s/resources"
@@ -87,7 +86,7 @@ func NewTestEnv(opts ...TestEnvOption) env.Environment {
 	var g errgroup.Group
 	for _, name := range []string{operatorDeployment, interceptorDeployment, scalerDeployment} {
 		g.Go(func() error {
-			dep := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: AddonNamespace}}
+			dep := &appsv1.Deployment{Name: name, Namespace: AddonNamespace}
 			if err := wait.For(
 				conditions.New(cfg.Client().Resources()).ResourceMatch(dep, deploymentRolledOut),
 				wait.WithTimeout(defaultWaitTimeout),
@@ -128,10 +127,8 @@ func NewTestEnv(opts ...TestEnvOption) env.Environment {
 		testName := strings.ToLower(strings.TrimPrefix(t.Name(), "Test"))
 		ns := randomName("e2e-" + testName)
 		nsObj := &corev1.Namespace{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:   ns,
-				Labels: e2eLabels,
-			},
+			Name:   ns,
+			Labels: e2eLabels,
 		}
 		if err := cfg.Client().Resources().Create(ctx, nsObj); err != nil {
 			return ctx, fmt.Errorf("failed to create namespace %s: %w", ns, err)
@@ -149,7 +146,7 @@ func NewTestEnv(opts ...TestEnvOption) env.Environment {
 
 		// Cleanup the namespace created for this test
 		ns := namespaceFromContext(ctx)
-		nsObj := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: ns}}
+		nsObj := &corev1.Namespace{Name: ns}
 		if err := cfg.Client().Resources().Delete(ctx, nsObj); err != nil && !errors.IsNotFound(err) {
 			log.Printf("warning: failed to delete namespace %s: %v", ns, err)
 		}

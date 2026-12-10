@@ -7,7 +7,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 	discov1 "k8s.io/api/discovery/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
@@ -21,13 +20,11 @@ func TestGetEndpoints(t *testing.T) {
 		svcPort = "8081"
 	)
 	endpoints := &discov1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:         fmt.Sprintf("%s-%s", svcName, "96fhp"),
-			GenerateName: svcName,
-			Namespace:    ns,
-			Labels: map[string]string{
-				discov1.LabelServiceName: svcName,
-			},
+		Name:         fmt.Sprintf("%s-%s", svcName, "96fhp"),
+		GenerateName: svcName,
+		Namespace:    ns,
+		Labels: map[string]string{
+			discov1.LabelServiceName: svcName,
 		},
 		Endpoints: []discov1.Endpoint{
 			{
@@ -79,13 +76,11 @@ func TestEndpointsFuncForControllerClient(t *testing.T) {
 	endpoints := &discov1.EndpointSliceList{
 		Items: []discov1.EndpointSlice{
 			{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:         fmt.Sprintf("%s-%s", svcName, "96fhp"),
-					GenerateName: svcName,
-					Namespace:    ns,
-					Labels: map[string]string{
-						discov1.LabelServiceName: svcName,
-					},
+				Name:         fmt.Sprintf("%s-%s", svcName, "96fhp"),
+				GenerateName: svcName,
+				Namespace:    ns,
+				Labels: map[string]string{
+					discov1.LabelServiceName: svcName,
 				},
 				Ports: []discov1.EndpointPort{
 					{

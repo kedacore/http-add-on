@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/e2e-framework/pkg/envconf"
 	"sigs.k8s.io/e2e-framework/pkg/features"
 
@@ -24,14 +23,10 @@ func TestInvalidInterceptorRouteRejected(t *testing.T) {
 			f := h.NewFramework(ctx, t)
 
 			ir := &httpv1beta1.InterceptorRoute{
-				TypeMeta: metav1.TypeMeta{
-					APIVersion: "http.keda.sh/v1beta1",
-					Kind:       "InterceptorRoute",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "invalid-no-metric",
-					Namespace: f.Namespace(),
-				},
+				APIVersion: "http.keda.sh/v1beta1",
+				Kind:       "InterceptorRoute",
+				Name:       "invalid-no-metric",
+				Namespace:  f.Namespace(),
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target: httpv1beta1.TargetRef{
 						Service: "some-service",
@@ -59,14 +54,10 @@ func TestInvalidInterceptorRouteRejected(t *testing.T) {
 			f := h.NewFramework(ctx, t)
 
 			ir := &httpv1beta1.InterceptorRoute{
-				TypeMeta: metav1.TypeMeta{
-					APIVersion: "http.keda.sh/v1beta1",
-					Kind:       "InterceptorRoute",
-				},
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "invalid-both-ports",
-					Namespace: f.Namespace(),
-				},
+				APIVersion: "http.keda.sh/v1beta1",
+				Kind:       "InterceptorRoute",
+				Name:       "invalid-both-ports",
+				Namespace:  f.Namespace(),
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target: httpv1beta1.TargetRef{
 						Service:  "some-service",
