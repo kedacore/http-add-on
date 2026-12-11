@@ -40,6 +40,8 @@ type scalerHandler struct {
 	// specChanges wakes the StreamMetricSpec watchers whenever a resource that
 	// defines scaling metrics may have changed.
 	specChanges util.KeyedBroadcaster[types.NamespacedName]
+	// streamsDone is closed on shutdown to end the open streams.
+	streamsDone chan struct{}
 	externalscaler.UnimplementedExternalScalerServer
 }
 
@@ -50,7 +52,14 @@ func newScalerHandler(lggr logr.Logger, pinger *queuePinger, reader client.Reade
 		reader:         reader,
 		streamInterval: streamInterval,
 		specChanges:    util.NewKeyedBroadcaster[types.NamespacedName](),
+		streamsDone:    make(chan struct{}),
 	}
+}
+
+// endStreams ends the open streams, which would otherwise block a graceful
+// stop of the gRPC server until KEDA closes them.
+func (e *scalerHandler) endStreams() {
+	close(e.streamsDone)
 }
 
 // notifySpecChange tells the open StreamMetricSpec streams to re-evaluate their
@@ -97,6 +106,8 @@ func (e *scalerHandler) StreamIsActive(scaledObject *externalscaler.ScaledObject
 	for {
 		select {
 		case <-server.Context().Done():
+			return nil
+		case <-e.streamsDone:
 			return nil
 		case <-ticker.C:
 			active, err := e.IsActive(server.Context(), scaledObject)
@@ -217,6 +228,8 @@ func (e *scalerHandler) StreamMetricSpec(sor *externalscaler.ScaledObjectRef, se
 
 		select {
 		case <-ctx.Done():
+			return nil
+		case <-e.streamsDone:
 			return nil
 		case <-changed:
 		}
