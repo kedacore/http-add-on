@@ -1,6 +1,8 @@
 package routing
 
 import (
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,7 +14,7 @@ import (
 func TestRemember(t *testing.T) {
 	t.Run("stores and routes single object", func(t *testing.T) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "test"},
+			Name: "test",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"example.com"}}},
 			},
@@ -22,13 +24,13 @@ func TestRemember(t *testing.T) {
 
 	t.Run("retains other objects", func(t *testing.T) {
 		ir1 := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "first"},
+			Name: "first",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"first.com"}}},
 			},
 		}
 		ir2 := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "second"},
+			Name: "second",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"second.com"}}},
 			},
@@ -56,7 +58,7 @@ func TestRemember(t *testing.T) {
 
 	t.Run("deep copies input", func(t *testing.T) {
 		ir := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{Name: "test"},
+			Name: "test",
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"example.com"}}},
 			},
@@ -81,19 +83,15 @@ func TestRememberOldestWins(t *testing.T) {
 	now := time.Now()
 
 	older := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:              "older",
-			CreationTimestamp: metav1.NewTime(now.Add(-time.Hour)),
-		},
+		Name:              "older",
+		CreationTimestamp: metav1.NewTime(now.Add(-time.Hour)),
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"example.com"}}},
 		},
 	}
 	newer := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:              "newer",
-			CreationTimestamp: metav1.NewTime(now),
-		},
+		Name:              "newer",
+		CreationTimestamp: metav1.NewTime(now),
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"example.com"}}},
 		},
@@ -125,10 +123,8 @@ func TestRememberOldestWins(t *testing.T) {
 
 	t.Run("older object wins with headers", func(t *testing.T) {
 		olderWithHeaders := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:              "older-with-headers",
-				CreationTimestamp: metav1.NewTime(now.Add(-time.Hour)),
-			},
+			Name:              "older-with-headers",
+			CreationTimestamp: metav1.NewTime(now.Add(-time.Hour)),
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{
 					Hosts:   []string{"example.com"},
@@ -137,10 +133,8 @@ func TestRememberOldestWins(t *testing.T) {
 			},
 		}
 		newerWithHeaders := &httpv1beta1.InterceptorRoute{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:              "newer-with-headers",
-				CreationTimestamp: metav1.NewTime(now),
-			},
+			Name:              "newer-with-headers",
+			CreationTimestamp: metav1.NewTime(now),
 			Spec: httpv1beta1.InterceptorRouteSpec{
 				Rules: []httpv1beta1.RoutingRule{{
 					Hosts:   []string{"example.com"},
@@ -163,7 +157,7 @@ func TestRememberOldestWins(t *testing.T) {
 
 func TestRouteWithHeaders(t *testing.T) {
 	fooIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "foo"},
+		Name: "foo",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts:   []string{"example.com"},
@@ -173,7 +167,7 @@ func TestRouteWithHeaders(t *testing.T) {
 		},
 	}
 	differentPathIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "different-path"},
+		Name: "different-path",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts:   []string{"example.com"},
@@ -183,7 +177,7 @@ func TestRouteWithHeaders(t *testing.T) {
 		},
 	}
 	barIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "bar"},
+		Name: "bar",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts:   []string{"example.com"},
@@ -193,7 +187,7 @@ func TestRouteWithHeaders(t *testing.T) {
 		},
 	}
 	bazIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "baz"},
+		Name: "baz",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts: []string{"example.com"},
@@ -202,7 +196,7 @@ func TestRouteWithHeaders(t *testing.T) {
 		},
 	}
 	headerKeyIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "header-key-only"},
+		Name: "header-key-only",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts:   []string{"example.com"},
@@ -212,7 +206,7 @@ func TestRouteWithHeaders(t *testing.T) {
 		},
 	}
 	manyHeadersIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "many-headers"},
+		Name: "many-headers",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts: []string{"example.com"},
@@ -225,7 +219,7 @@ func TestRouteWithHeaders(t *testing.T) {
 		},
 	}
 	manyHeadersButKeyOnlyIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "many-headers-but-key-only"},
+		Name: "many-headers-but-key-only",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts: []string{"example.com"},
@@ -320,15 +314,91 @@ func TestRouteWithHeaders(t *testing.T) {
 	}
 }
 
+func TestRouteFallsBackToShorterPathWhenHeadersDoNotMatch(t *testing.T) {
+	rootIR := &httpv1beta1.InterceptorRoute{
+		Name: "root",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts: []string{"example.com"},
+			}},
+		},
+	}
+	canaryIR := &httpv1beta1.InterceptorRoute{
+		Name: "canary",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts:   []string{"example.com"},
+				Paths:   []httpv1beta1.PathMatch{{Value: "/api/"}},
+				Headers: []httpv1beta1.HeaderMatch{{Name: "X-Canary", Value: new("true")}},
+			}},
+		},
+	}
+	betaIR := &httpv1beta1.InterceptorRoute{
+		Name: "beta",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts:   []string{"example.com"},
+				Paths:   []httpv1beta1.PathMatch{{Value: "/api/v1/"}},
+				Headers: []httpv1beta1.HeaderMatch{{Name: "X-Beta", Value: new("true")}},
+			}},
+		},
+	}
+	wildcardIR := &httpv1beta1.InterceptorRoute{
+		Name: "wildcard",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts: []string{"*.example.com"},
+			}},
+		},
+	}
+	wildcardCanaryIR := &httpv1beta1.InterceptorRoute{
+		Name: "wildcard-canary",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts:   []string{"*.example.com"},
+				Paths:   []httpv1beta1.PathMatch{{Value: "/api/"}},
+				Headers: []httpv1beta1.HeaderMatch{{Name: "X-Canary", Value: new("true")}},
+			}},
+		},
+	}
+
+	tm := NewTableMemory().Remember(rootIR).Remember(canaryIR).Remember(betaIR).Remember(wildcardIR).Remember(wildcardCanaryIR)
+
+	tests := []struct {
+		name    string
+		host    string
+		headers http.Header
+		want    string
+	}{
+		{name: "exact host with intermediate prefix headers", host: "example.com", headers: http.Header{"X-Canary": {"true"}}, want: "canary"},
+		{name: "exact host without matching headers", host: "example.com", headers: http.Header{}, want: "root"},
+		{name: "exact host with deepest prefix headers", host: "example.com", headers: http.Header{"X-Beta": {"true"}}, want: "beta"},
+		{name: "wildcard host with matching headers", host: "foo.example.com", headers: http.Header{"X-Canary": {"true"}}, want: "wildcard-canary"},
+		{name: "wildcard host without matching headers", host: "foo.example.com", headers: http.Header{}, want: "wildcard"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			route := tm.Route(tt.host, "/api/v1", tt.headers)
+			if route == nil {
+				t.Fatalf("route=nil, want %q", tt.want)
+			}
+			if route.Name != tt.want {
+				t.Errorf("route=%q, want %q", route.Name, tt.want)
+			}
+		})
+	}
+}
+
 func TestRoute(t *testing.T) {
 	exampleIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "test"},
+		Name: "test",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"example.com"}}},
 		},
 	}
 	apiIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "api"},
+		Name: "api",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts: []string{"example.com"},
@@ -337,7 +407,7 @@ func TestRoute(t *testing.T) {
 		},
 	}
 	rootIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "root"},
+		Name: "root",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts: []string{"example.com"},
@@ -412,9 +482,43 @@ func TestRoute(t *testing.T) {
 	}
 }
 
+func TestRouteOversizedHost(t *testing.T) {
+	host := strings.Repeat("a", 250) + ".com"
+	exactIR := &httpv1beta1.InterceptorRoute{
+		Name: "exact",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{host}}},
+		},
+	}
+	wildcardIR := &httpv1beta1.InterceptorRoute{
+		Name: "wildcard",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.com"}}},
+		},
+	}
+	catchAllIR := &httpv1beta1.InterceptorRoute{
+		Name: "catch-all",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{}},
+		},
+	}
+
+	t.Run("matches exact host", func(t *testing.T) {
+		runRouteTest(t, []*httpv1beta1.InterceptorRoute{exactIR}, host, "", exactIR)
+	})
+
+	t.Run("skips wildcard", func(t *testing.T) {
+		runRouteTest(t, []*httpv1beta1.InterceptorRoute{wildcardIR}, host, "", nil)
+	})
+
+	t.Run("matches catch-all", func(t *testing.T) {
+		runRouteTest(t, []*httpv1beta1.InterceptorRoute{wildcardIR, catchAllIR}, host, "", catchAllIR)
+	})
+}
+
 func TestRouteWildcardMultiLevel(t *testing.T) {
 	wildcardIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "wildcard-example"},
+		Name: "wildcard-example",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.example.com"}}},
 		},
@@ -443,25 +547,25 @@ func TestRouteWildcardMultiLevel(t *testing.T) {
 
 func TestRouteWildcardPrecedence(t *testing.T) {
 	wildcardIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "wildcard-example"},
+		Name: "wildcard-example",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.example.com"}}},
 		},
 	}
 	moreSpecificWildcardIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "wildcard-bar-example"},
+		Name: "wildcard-bar-example",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*.bar.example.com"}}},
 		},
 	}
 	exactIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "exact-foo"},
+		Name: "exact-foo",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"foo.example.com"}}},
 		},
 	}
 	catchAllIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "catch-all"},
+		Name: "catch-all",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*"}}},
 		},
@@ -500,19 +604,19 @@ func TestRouteWildcardPrecedence(t *testing.T) {
 
 func TestRouteCatchAll(t *testing.T) {
 	catchAllIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "catch-all"},
+		Name: "catch-all",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{"*"}}},
 		},
 	}
 	emptyHostIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "empty-host"},
+		Name: "empty-host",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{Hosts: []string{""}}},
 		},
 	}
 	nilHostIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "nil-host"},
+		Name: "nil-host",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{}},
 		},
@@ -541,7 +645,7 @@ func TestRouteCatchAll(t *testing.T) {
 
 func TestRouteWildcardWithPath(t *testing.T) {
 	wildcardWithPathIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "wildcard-with-path"},
+		Name: "wildcard-with-path",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{{
 				Hosts: []string{"*.example.com"},
@@ -563,7 +667,7 @@ func TestRouteWildcardWithPath(t *testing.T) {
 
 func TestRouteMultipleRules(t *testing.T) {
 	multiRuleIR := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "multi-rule"},
+		Name: "multi-rule",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{
 				{Hosts: []string{"alpha.example.com"}, Paths: []httpv1beta1.PathMatch{{Value: "/api/"}}},
@@ -614,7 +718,7 @@ func TestRouteMultipleRules(t *testing.T) {
 
 func TestRouteMultipleRulesWithHeaders(t *testing.T) {
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "multi-rule-headers"},
+		Name: "multi-rule-headers",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{
 				{
@@ -678,7 +782,7 @@ func TestRouteMultipleRulesWithHeaders(t *testing.T) {
 
 func TestRouteMultipleRulesWithWildcards(t *testing.T) {
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{Name: "multi-rule-wildcard"},
+		Name: "multi-rule-wildcard",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Rules: []httpv1beta1.RoutingRule{
 				{Hosts: []string{"exact.example.com"}},

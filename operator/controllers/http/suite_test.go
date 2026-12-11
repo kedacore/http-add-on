@@ -20,7 +20,6 @@ import (
 
 	"github.com/go-logr/logr"
 	kedav1alpha1 "github.com/kedacore/keda/v2/apis/keda/v1alpha1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -50,15 +49,13 @@ func newCommonTestInfra(namespace, appName string) *commonTestInfra {
 	logger := logr.Discard()
 
 	httpso := httpv1alpha1.HTTPScaledObject{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: namespace,
-			Name:      appName,
-			Labels: map[string]string{
-				"label": "a",
-			},
-			Annotations: map[string]string{
-				"annotation": "b",
-			},
+		Namespace: namespace,
+		Name:      appName,
+		Labels: map[string]string{
+			"label": "a",
+		},
+		Annotations: map[string]string{
+			"annotation": "b",
 		},
 		Spec: httpv1alpha1.HTTPScaledObjectSpec{
 			ScaleTargetRef: httpv1alpha1.ScaleTargetRef{
@@ -90,12 +87,10 @@ func newCommonTestInfraWithSkipScaledObjectCreation(namespace, appName string) *
 	logger := logr.Discard()
 
 	httpso := httpv1alpha1.HTTPScaledObject{
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace: namespace,
-			Name:      appName,
-			Annotations: map[string]string{
-				"httpscaledobject.keda.sh/skip-scaledobject-creation": "true",
-			},
+		Namespace: namespace,
+		Name:      appName,
+		Annotations: map[string]string{
+			"httpscaledobject.keda.sh/skip-scaledobject-creation": "true",
 		},
 		Spec: httpv1alpha1.HTTPScaledObjectSpec{
 			ScaleTargetRef: httpv1alpha1.ScaleTargetRef{

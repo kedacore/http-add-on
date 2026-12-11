@@ -105,6 +105,12 @@
       matchDepNames: ["/kindest\\/node/"],
       pinDigests: false,
     },
+    // Same as above, for github-actions: it can't write digests into with: input values
+    {
+      matchManagers: ["github-actions"],
+      matchDepTypes: ["uses-with"],
+      pinDigests: false,
+    },
     {
       matchFileNames: [".devcontainer/**"],
       pinDigests: false,

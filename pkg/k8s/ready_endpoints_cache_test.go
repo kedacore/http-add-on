@@ -8,7 +8,6 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/require"
 	discov1 "k8s.io/api/discovery/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/cache"
 )
 
@@ -510,10 +509,8 @@ func TestUpdateRetainsKeyForNonReadySlices(t *testing.T) {
 func TestEndpointSliceFromDeleteObj_DirectObject(t *testing.T) {
 	r := require.New(t)
 	slice := &discov1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "svc-slice",
-			Namespace: "testns",
-		},
+		Name:      "svc-slice",
+		Namespace: "testns",
 	}
 
 	got, err := endpointSliceFromDeleteObj(slice)
@@ -524,10 +521,8 @@ func TestEndpointSliceFromDeleteObj_DirectObject(t *testing.T) {
 func TestEndpointSliceFromDeleteObj_TombstoneValue(t *testing.T) {
 	r := require.New(t)
 	slice := &discov1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "svc-slice",
-			Namespace: "testns",
-		},
+		Name:      "svc-slice",
+		Namespace: "testns",
 	}
 
 	got, err := endpointSliceFromDeleteObj(cache.DeletedFinalStateUnknown{Obj: slice})
@@ -560,12 +555,10 @@ func newReadySlice(namespace, service string, addresses ...string) *discov1.Endp
 	}
 
 	return &discov1.EndpointSlice{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      service + "-slice",
-			Namespace: namespace,
-			Labels: map[string]string{
-				discov1.LabelServiceName: service,
-			},
+		Name:      service + "-slice",
+		Namespace: namespace,
+		Labels: map[string]string{
+			discov1.LabelServiceName: service,
 		},
 		AddressType: discov1.AddressTypeIPv4,
 		Endpoints:   endpoints,

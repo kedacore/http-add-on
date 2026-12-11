@@ -113,19 +113,15 @@ func (a *TestApp) Resources() []k8s.Object {
 		}}
 		volumes = []corev1.Volume{{
 			Name: tlsCertsVolume,
-			VolumeSource: corev1.VolumeSource{
-				Secret: &corev1.SecretVolumeSource{
-					SecretName: a.TLSSecretName,
-				},
+			Secret: &corev1.SecretVolumeSource{
+				SecretName: a.TLSSecretName,
 			},
 		}}
 	}
 
 	deployment := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(a.Replicas),
 			Selector: &metav1.LabelSelector{MatchLabels: labels},
@@ -169,10 +165,8 @@ func (a *TestApp) Resources() []k8s.Object {
 	}
 
 	service := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      a.Name,
-			Namespace: a.Namespace,
-		},
+		Name:      a.Name,
+		Namespace: a.Namespace,
 		Spec: corev1.ServiceSpec{
 			Selector: labels,
 			Ports: []corev1.ServicePort{{
@@ -199,12 +193,10 @@ func (a *TestApp) imagePullPolicy() corev1.PullPolicy {
 
 func (a *TestApp) probe(periodSeconds int32, httpScheme corev1.URIScheme) *corev1.Probe {
 	return &corev1.Probe{
-		ProbeHandler: corev1.ProbeHandler{
-			HTTPGet: &corev1.HTTPGetAction{
-				Path:   "/health",
-				Port:   intstr.FromInt32(a.Port),
-				Scheme: httpScheme,
-			},
+		HTTPGet: &corev1.HTTPGetAction{
+			Path:   "/health",
+			Port:   intstr.FromInt32(a.Port),
+			Scheme: httpScheme,
 		},
 		PeriodSeconds:    periodSeconds,
 		FailureThreshold: 3,

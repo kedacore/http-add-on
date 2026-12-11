@@ -16,7 +16,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -30,10 +29,8 @@ const validHTTPScaledObjectName = "valid-httpscaledobject"
 // newDefaultHTTPScaledObject creates a default HTTPScaledObject for testing.
 func newDefaultHTTPScaledObject(namespace string, scalingMetric *httpv1alpha1.ScalingMetricSpec) *httpv1alpha1.HTTPScaledObject {
 	return &httpv1alpha1.HTTPScaledObject{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      validHTTPScaledObjectName,
-			Namespace: namespace,
-		},
+		Name:      validHTTPScaledObjectName,
+		Namespace: namespace,
 		Spec: httpv1alpha1.HTTPScaledObjectSpec{
 			ScalingMetric: scalingMetric,
 		},
@@ -484,7 +481,7 @@ func TestGetMetricSpec_HTTPSO(t *testing.T) {
 		{
 			name: "valid host as single host value in scaler metadata",
 			httpso: &httpv1alpha1.HTTPScaledObject{
-				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: validHTTPScaledObjectName},
+				Namespace: ns, Name: validHTTPScaledObjectName,
 				Spec: httpv1alpha1.HTTPScaledObjectSpec{
 					ScaleTargetRef:        httpv1alpha1.ScaleTargetRef{Name: "testdepl", Service: "testsrv", Port: 8080},
 					TargetPendingRequests: new(int32(123)),
@@ -507,7 +504,7 @@ func TestGetMetricSpec_HTTPSO(t *testing.T) {
 		{
 			name: "valid hosts as multiple hosts value in scaler metadata",
 			httpso: &httpv1alpha1.HTTPScaledObject{
-				ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: validHTTPScaledObjectName},
+				Namespace: ns, Name: validHTTPScaledObjectName,
 				Spec: httpv1alpha1.HTTPScaledObjectSpec{
 					Hosts: []string{"validHost1", "validHost2"},
 					ScaleTargetRef: httpv1alpha1.ScaleTargetRef{

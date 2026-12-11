@@ -9,7 +9,6 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/e2e-framework/klient"
@@ -132,10 +131,8 @@ func WithTLSCert(dnsNames []string) PatchDeploymentOption {
 
 		dep.Spec.Template.Spec.Volumes = append(dep.Spec.Template.Spec.Volumes,
 			corev1.Volume{
-				Name: tlsCertsVolume,
-				VolumeSource: corev1.VolumeSource{
-					Secret: &corev1.SecretVolumeSource{SecretName: certName},
-				},
+				Name:   tlsCertsVolume,
+				Secret: &corev1.SecretVolumeSource{SecretName: certName},
 			},
 		)
 		for i := range dep.Spec.Template.Spec.Containers {
@@ -169,11 +166,9 @@ func WithCABundle() PatchDeploymentOption {
 
 		cmName := randomName("e2e-ca-bundle")
 		cm := &corev1.ConfigMap{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      cmName,
-				Namespace: dep.Namespace,
-				Labels:    e2eLabels,
-			},
+			Name:      cmName,
+			Namespace: dep.Namespace,
+			Labels:    e2eLabels,
 			Data: map[string]string{
 				"ca.crt": string(caCert),
 			},
@@ -187,10 +182,8 @@ func WithCABundle() PatchDeploymentOption {
 		dep.Spec.Template.Spec.Volumes = append(dep.Spec.Template.Spec.Volumes,
 			corev1.Volume{
 				Name: caBundleVolume,
-				VolumeSource: corev1.VolumeSource{
-					ConfigMap: &corev1.ConfigMapVolumeSource{
-						LocalObjectReference: corev1.LocalObjectReference{Name: cmName},
-					},
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					Name: cmName,
 				},
 			},
 		)

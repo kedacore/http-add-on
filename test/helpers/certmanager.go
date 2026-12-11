@@ -11,7 +11,6 @@ import (
 	cmmeta "github.com/cert-manager/cert-manager/pkg/apis/meta/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"sigs.k8s.io/e2e-framework/klient"
 	"sigs.k8s.io/e2e-framework/klient/k8s"
@@ -32,10 +31,8 @@ func SetupCAHierarchy(testenv env.Environment) {
 
 		// Create a self-signed issuer required for creating the CA cert
 		bootstrapIssuer := &cmv1.ClusterIssuer{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:   randomName("e2e-bootstrap"),
-				Labels: e2eLabels,
-			},
+			Name:   randomName("e2e-bootstrap"),
+			Labels: e2eLabels,
 			Spec: cmv1.IssuerSpec{
 				IssuerConfig: cmv1.IssuerConfig{
 					SelfSigned: &cmv1.SelfSignedIssuer{},
@@ -49,16 +46,14 @@ func SetupCAHierarchy(testenv env.Environment) {
 		// Create the root certificate for our CA
 		caCertName := randomName("e2e-ca")
 		caCert := &cmv1.Certificate{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:      caCertName,
-				Namespace: CertManagerNamespace,
-				Labels:    e2eLabels,
-			},
+			Name:      caCertName,
+			Namespace: CertManagerNamespace,
+			Labels:    e2eLabels,
 			Spec: cmv1.CertificateSpec{
 				CommonName: caCertName,
 				IsCA:       true,
 				SecretName: caCertName,
-				IssuerRef: cmmeta.ObjectReference{
+				IssuerRef: cmmeta.IssuerReference{
 					Name:  bootstrapIssuer.Name,
 					Kind:  cmv1.ClusterIssuerKind,
 					Group: cmv1.SchemeGroupVersion.Group,
@@ -71,10 +66,8 @@ func SetupCAHierarchy(testenv env.Environment) {
 
 		// Create the actual ClusterIssuer that signs all test certificates
 		caIssuer := &cmv1.ClusterIssuer{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:   randomName("e2e-ca-issuer"),
-				Labels: e2eLabels,
-			},
+			Name:   randomName("e2e-ca-issuer"),
+			Labels: e2eLabels,
 			Spec: cmv1.IssuerSpec{
 				IssuerConfig: cmv1.IssuerConfig{
 					CA: &cmv1.CAIssuer{
@@ -125,15 +118,13 @@ func (f *Framework) CreateCertificate(dnsNames []string) string {
 func createCertificate(ctx context.Context, client klient.Client, namespace, caIssuer string, dnsNames []string) (string, error) {
 	certName := randomName("e2e-cert")
 	cert := &cmv1.Certificate{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      certName,
-			Namespace: namespace,
-			Labels:    e2eLabels,
-		},
+		Name:      certName,
+		Namespace: namespace,
+		Labels:    e2eLabels,
 		Spec: cmv1.CertificateSpec{
 			SecretName: certName,
 			DNSNames:   dnsNames,
-			IssuerRef: cmmeta.ObjectReference{
+			IssuerRef: cmmeta.IssuerReference{
 				Name:  caIssuer,
 				Kind:  cmv1.ClusterIssuerKind,
 				Group: cmv1.SchemeGroupVersion.Group,
@@ -152,7 +143,7 @@ func createCertificate(ctx context.Context, client klient.Client, namespace, caI
 
 // waitForCertificateSecret waits for a cert-manager Secret to be populated with the certificate.
 func waitForCertificateSecret(client klient.Client, namespace, name string) (*corev1.Secret, error) {
-	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace}}
+	secret := &corev1.Secret{Name: name, Namespace: namespace}
 	if err := wait.For(
 		conditions.New(client.Resources()).ResourceMatch(secret, func(object k8s.Object) bool {
 			s := object.(*corev1.Secret)
@@ -189,10 +180,10 @@ func cleanupCertManagerResources(ctx context.Context, client klient.Client) erro
 		}
 		for i := range certs.Items {
 			if certs.Items[i].Spec.SecretName != "" {
-				secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+				secret := &corev1.Secret{
 					Name:      certs.Items[i].Spec.SecretName,
 					Namespace: ns,
-				}}
+				}
 				if err := client.Resources().Delete(ctx, secret); err != nil && !errors.IsNotFound(err) {
 					return fmt.Errorf("failed to delete Secret %s/%s: %w", ns, certs.Items[i].Spec.SecretName, err)
 				}

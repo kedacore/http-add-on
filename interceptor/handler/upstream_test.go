@@ -466,6 +466,46 @@ func TestUpstreamPreservesXForwardedHeaders(t *testing.T) {
 	}
 }
 
+func TestUpstreamPreservesRawQuery(t *testing.T) {
+	tests := map[string]string{
+		"no query":                "",
+		"ampersand-separated":     "a=1&b=2",
+		"semicolon-separated":     "a=1;b=2",
+		"mixed separators":        "Action=Zoom;Subaction=View&ID=9",
+		"invalid percent escape":  "q=%zz&r=1",
+		"order and encoding kept": "b=2&a=%20x&a=y",
+		"key without value":       "flag;a=1",
+	}
+
+	for name, rawQuery := range tests {
+		t.Run(name, func(t *testing.T) {
+			var receivedQuery string
+			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				receivedQuery = r.URL.RawQuery
+			}))
+			defer backend.Close()
+
+			backendURL, err := url.Parse(backend.URL)
+			require.NoError(t, err)
+
+			upstream := NewUpstream(http.DefaultTransport.(*http.Transport), newFakeClient(), config.Tracing{}, 500*time.Millisecond)
+
+			target := "/test"
+			if rawQuery != "" {
+				target += "?" + rawQuery
+			}
+			req := httptest.NewRequest(http.MethodGet, target, nil)
+			req = util.RequestWithUpstreamURL(req, backendURL)
+
+			rec := httptest.NewRecorder()
+			upstream.ServeHTTP(rec, req)
+
+			require.Equal(t, http.StatusOK, rec.Code)
+			assert.Equal(t, rawQuery, receivedQuery)
+		})
+	}
+}
+
 func TestUpstream_RouteSpecResponseHeaderOverride(t *testing.T) {
 	r := require.New(t)
 	originWaitCh := make(chan struct{})
@@ -605,10 +645,8 @@ func TestUpstream_AppProtocolTransportSelection(t *testing.T) {
 			}
 
 			fakeClient := newFakeClient(corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-svc",
-					Namespace: "default",
-				},
+				Name:      "test-svc",
+				Namespace: "default",
 				Spec: corev1.ServiceSpec{
 					Ports: []corev1.ServicePort{{
 						Name:        "grpc",
@@ -619,10 +657,8 @@ func TestUpstream_AppProtocolTransportSelection(t *testing.T) {
 			})
 
 			ir := &httpv1beta1.InterceptorRoute{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-ir",
-					Namespace: "default",
-				},
+				Name:      "test-ir",
+				Namespace: "default",
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target: httpv1beta1.TargetRef{
 						Service: "test-svc",
@@ -668,10 +704,8 @@ func TestUpstream_AppProtocolFallbackOnMissingService(t *testing.T) {
 	fakeClient := newFakeClient()
 
 	ir := &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-ir",
-			Namespace: "default",
-		},
+		Name:      "test-ir",
+		Namespace: "default",
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: "missing-svc",

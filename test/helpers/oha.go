@@ -10,7 +10,6 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/e2e-framework/klient/wait"
 	"sigs.k8s.io/e2e-framework/klient/wait/conditions"
@@ -18,7 +17,7 @@ import (
 
 const (
 	// renovate: datasource=docker
-	ohaImage = "ghcr.io/hatoo/oha:1.16.0"
+	ohaImage = "ghcr.io/hatoo/oha:1.17.0"
 )
 
 // OhaResult maps the JSON output of oha.
@@ -106,10 +105,8 @@ func (f *Framework) RunOha(opts OhaOpts) OhaResult {
 	podName := randomName("oha")
 
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      podName,
-			Namespace: f.namespace,
-		},
+		Name:      podName,
+		Namespace: f.namespace,
 		Spec: corev1.PodSpec{
 			RestartPolicy: corev1.RestartPolicyNever,
 			Containers: []corev1.Container{{

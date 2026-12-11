@@ -163,10 +163,8 @@ func CreateNamespace(t *testing.T, kc *kubernetes.Clientset, nsName string) {
 
 	t.Logf("Creating namespace - %s", nsName)
 	namespace := &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   nsName,
-			Labels: map[string]string{"type": "e2e"},
-		},
+		Name:   nsName,
+		Labels: map[string]string{"type": "e2e"},
 	}
 
 	_, err := kc.CoreV1().Namespaces().Create(context.Background(), namespace, metav1.CreateOptions{})

@@ -13,7 +13,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -47,10 +46,8 @@ func newFakeClient(objs ...runtime.Object) client.Reader {
 
 func newTestInterceptorRoute(scalingMetric httpv1beta1.ScalingMetricSpec) *httpv1beta1.InterceptorRoute {
 	return &httpv1beta1.InterceptorRoute{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      testIRName,
-			Namespace: testIRNamespace,
-		},
+		Name:      testIRName,
+		Namespace: testIRNamespace,
 		Spec: httpv1beta1.InterceptorRouteSpec{
 			Target: httpv1beta1.TargetRef{
 				Service: "test-svc",
@@ -235,6 +232,15 @@ func TestGetMetrics(t *testing.T) {
 		_, err := hdl.GetMetrics(t.Context(), req)
 		if err == nil {
 			t.Fatal("expected error, got nil")
+		}
+	})
+
+	t.Run("missing ScaledObjectRef", func(t *testing.T) {
+		hdl := newTestScalerHandler(t, nil, aggregatedCount{})
+
+		_, err := hdl.GetMetrics(t.Context(), &externalscaler.GetMetricsRequest{})
+		if got, want := status.Code(err), codes.InvalidArgument; got != want {
+			t.Fatalf("status code = %v, want %v (err: %v)", got, want, err)
 		}
 	})
 

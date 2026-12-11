@@ -63,10 +63,8 @@ var _ = Describe("RoutingMiddleware", func() {
 			}
 
 			irWithPortName = httpv1beta1.InterceptorRoute{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "keda",
-					Namespace: "default",
-				},
+				Name:      "keda",
+				Namespace: "default",
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target: httpv1beta1.TargetRef{
 						Service:  "keda-svc",
@@ -75,10 +73,8 @@ var _ = Describe("RoutingMiddleware", func() {
 				},
 			}
 			svc = &corev1.Service{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "keda-svc",
-					Namespace: "default",
-				},
+				Name:      "keda-svc",
+				Namespace: "default",
 				Spec: corev1.ServiceSpec{
 					Ports: []corev1.ServicePort{
 						{
@@ -131,7 +127,7 @@ var _ = Describe("RoutingMiddleware", func() {
 		When("route is found with TLS enabled", func() {
 			It("stores the upstream hostname as server name in context", func() {
 				irTLS := &httpv1beta1.InterceptorRoute{
-					ObjectMeta: metav1.ObjectMeta{Namespace: "default"},
+					Namespace: "default",
 					Spec: httpv1beta1.InterceptorRouteSpec{
 						Target: httpv1beta1.TargetRef{Service: "my-svc", Port: 8443},
 					},
@@ -200,10 +196,8 @@ var _ = Describe("RoutingMiddleware", func() {
 				routingMiddleware = NewRouting(upstreamHandler, routingTable, clientWithSvc, false, requestTimeout)
 
 				irWithNumericPort := &httpv1beta1.InterceptorRoute{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      "keda",
-						Namespace: "default",
-					},
+					Name:      "keda",
+					Namespace: "default",
 					Spec: httpv1beta1.InterceptorRouteSpec{
 						Target: httpv1beta1.TargetRef{
 							Service: "keda-svc",
@@ -366,10 +360,8 @@ func TestRouting_PopulatesRouteInfo(t *testing.T) {
 	}{
 		"matched route sets name and namespace": {
 			ir: &httpv1beta1.InterceptorRoute{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "my-route",
-					Namespace: "my-ns",
-				},
+				Name:      "my-route",
+				Namespace: "my-ns",
 				Spec: httpv1beta1.InterceptorRouteSpec{
 					Target: httpv1beta1.TargetRef{
 						Service: "test-svc",
