@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -41,5 +42,13 @@ type config struct {
 }
 
 func mustParseConfig() config {
-	return env.Must(env.ParseAs[config]())
+	cfg := env.Must(env.ParseAs[config]())
+	// Fail at startup instead of letting time.NewTicker panic on a stream tick.
+	if cfg.StreamIntervalMS < 1 {
+		panic(fmt.Sprintf(
+			"KEDA_HTTP_SCALER_STREAM_INTERVAL_MS must be at least 1 millisecond, got %d",
+			cfg.StreamIntervalMS,
+		))
+	}
+	return cfg
 }
