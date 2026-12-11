@@ -45,6 +45,10 @@ type Serving struct {
 	// complete after the proxy listener is closed. If 0, waits indefinitely
 	// (bounded only by terminationGracePeriodSeconds).
 	DrainTimeout time.Duration `env:"KEDA_HTTP_DRAIN_TIMEOUT" envDefault:"30s"`
+	// IdleTimeout is how long an idle keep-alive connection is kept open on the
+	// proxy, admin, metrics and pprof listeners. If 0 or negative, idle
+	// connections are kept open indefinitely.
+	IdleTimeout time.Duration `env:"KEDA_HTTP_IDLE_TIMEOUT" envDefault:"5m"`
 	// ShutdownDelay is the time between receiving SIGTERM and closing the proxy
 	// listener. During this window the readiness probe returns 503 while the
 	// server continues serving in-flight and new requests, giving Kubernetes

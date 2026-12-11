@@ -136,8 +136,9 @@ func run() error {
 		eg.Go(func() error {
 			setupLog.Info("enabling pprof for profiling", "address", profilingAddr)
 			if err := kedahttp.ServeContext(ctx, kedahttp.ServerConfig{
-				Addr:    profilingAddr,
-				Handler: http.DefaultServeMux,
+				Addr:        profilingAddr,
+				Handler:     http.DefaultServeMux,
+				IdleTimeout: cfg.IdleTimeout,
 			}); !util.IsIgnoredErr(err) {
 				return fmt.Errorf("pprof server: %w", err)
 			}
@@ -172,7 +173,7 @@ func run() error {
 
 	if cfg.Metrics.OtelPrometheusExporterEnabled {
 		eg.Go(func() error {
-			if err := runMetricsServer(ctx, ctrl.Log, cfg.Metrics); !util.IsIgnoredErr(err) {
+			if err := runMetricsServer(ctx, ctrl.Log, cfg.Metrics, cfg.IdleTimeout); !util.IsIgnoredErr(err) {
 				return fmt.Errorf("metrics server: %w", err)
 			}
 			return nil
@@ -312,13 +313,14 @@ func startGrpcServer(ctx context.Context, cfg config, lggr logr.Logger, pinger *
 	return grpcServer.Serve(lis)
 }
 
-func runMetricsServer(ctx context.Context, lggr logr.Logger, metricsCfg observability.MetricsConfig) error {
+func runMetricsServer(ctx context.Context, lggr logr.Logger, metricsCfg observability.MetricsConfig, idleTimeout time.Duration) error {
 	lggr.Info("starting the prometheus metrics server", "port", metricsCfg.OtelPrometheusExporterPort, "path", "/metrics")
 	addr := fmt.Sprintf("0.0.0.0:%d", metricsCfg.OtelPrometheusExporterPort)
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.Handler())
 	return kedahttp.ServeContext(ctx, kedahttp.ServerConfig{
-		Addr:    addr,
-		Handler: mux,
+		Addr:        addr,
+		Handler:     mux,
+		IdleTimeout: idleTimeout,
 	})
 }

@@ -35,6 +35,10 @@ type config struct {
 	ProfilingAddr string `env:"PROFILING_BIND_ADDRESS" envDefault:""`
 	// StreamIntervalMS is the interval in milliseconds between stream ticks
 	StreamIntervalMS int `env:"KEDA_HTTP_SCALER_STREAM_INTERVAL_MS" envDefault:"200"`
+	// IdleTimeout is how long an idle keep-alive connection is kept open on the
+	// metrics and pprof listeners. If 0 or negative, idle connections are kept
+	// open indefinitely.
+	IdleTimeout time.Duration `env:"KEDA_HTTP_SCALER_IDLE_TIMEOUT" envDefault:"5m"`
 
 	Metrics observability.MetricsConfig `envPrefix:""`
 	Tracing observability.TracingConfig `envPrefix:""`
