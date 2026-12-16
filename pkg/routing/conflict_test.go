@@ -377,4 +377,46 @@ func TestResolveRoutes_PrecedenceTieBreakersAndNonTransitiveBlocking(t *testing.
 			t.Fatalf("accepted = %v, want [default/multi-rule]", got)
 		}
 	})
+
+	t.Run("cross-namespace conflict message does not disclose winner private hostname pattern", func(t *testing.T) {
+		winner := testIR("ns-a", "route-a", "svc-a", sameTime,
+			httpv1beta1.RoutingRule{Hosts: []string{"secret-admin.internal.example.com"}},
+		)
+		prober := testIR("ns-b", "route-b", "svc-b", sameTime.Add(time.Minute),
+			httpv1beta1.RoutingRule{Hosts: []string{"*.example.com"}},
+		)
+
+		res := ResolveRoutes([]httpv1beta1.InterceptorRoute{prober, winner})
+		conflict, ok := res.Conflicts["ns-b/route-b"]
+		if !ok {
+			t.Fatal("expected ns-b/route-b to conflict")
+		}
+		if strings.Contains(conflict.Message(), "secret-admin.internal.example.com") {
+			t.Errorf("conflict message %q leaked winner's private hostname pattern", conflict.Message())
+		}
+		if !strings.Contains(conflict.Message(), "ns-a/route-a") {
+			t.Errorf("expected conflict message %q to identify winning route ns-a/route-a", conflict.Message())
+		}
+	})
+
+	t.Run("rejects host values containing slash delimiter without blocking valid lower-precedence routes", func(t *testing.T) {
+		malformed := testIR("ns-a", "malformed", "svc-a", sameTime,
+			httpv1beta1.RoutingRule{Hosts: []string{"app.example.com/admin"}},
+		)
+		legit := testIR("ns-b", "legit", "svc-b", sameTime.Add(time.Minute),
+			httpv1beta1.RoutingRule{Hosts: []string{"app.example.com"}},
+		)
+
+		res := ResolveRoutes([]httpv1beta1.InterceptorRoute{legit, malformed})
+		if got := acceptedKeys(res); !slices.Equal(got, []string{"ns-b/legit"}) {
+			t.Fatalf("accepted = %v, want [ns-b/legit]", got)
+		}
+		msg, invalid := res.InvalidHosts["ns-a/malformed"]
+		if !invalid {
+			t.Fatal("expected ns-a/malformed to be recorded in InvalidHosts")
+		}
+		if !strings.Contains(msg, "app.example.com/admin") {
+			t.Errorf("expected InvalidHosts message %q to mention malformed host", msg)
+		}
+	})
 }

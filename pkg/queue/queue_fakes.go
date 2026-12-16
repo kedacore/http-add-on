@@ -15,6 +15,7 @@ type HostAndCount struct {
 type FakeCounter struct {
 	mapMut        *sync.RWMutex
 	RetMap        Counts
+	deactivated   map[string]struct{}
 	ResizedCh     chan HostAndCount
 	ResizeTimeout time.Duration
 }
@@ -36,6 +37,7 @@ func newFakeCounter(bufferSize int) *FakeCounter {
 	return &FakeCounter{
 		mapMut:        new(sync.RWMutex),
 		RetMap:        Counts{},
+		deactivated:   make(map[string]struct{}),
 		ResizedCh:     make(chan HostAndCount, bufferSize),
 		ResizeTimeout: 1 * time.Second,
 	}
@@ -88,6 +90,15 @@ func (f *FakeCounter) EnsureKey(host string) {
 	if _, ok := f.RetMap[host]; !ok {
 		f.RetMap[host] = Count{}
 	}
+	delete(f.deactivated, host)
+}
+
+func (f *FakeCounter) DeactivateKey(host string) {
+	f.mapMut.Lock()
+	defer f.mapMut.Unlock()
+	if _, ok := f.RetMap[host]; ok {
+		f.deactivated[host] = struct{}{}
+	}
 }
 
 func (f *FakeCounter) RemoveKey(host string) bool {
@@ -95,13 +106,23 @@ func (f *FakeCounter) RemoveKey(host string) bool {
 	defer f.mapMut.Unlock()
 	_, ok := f.RetMap[host]
 	delete(f.RetMap, host)
+	delete(f.deactivated, host)
 	return ok
 }
 
 func (f *FakeCounter) Current() (Counts, error) {
 	f.mapMut.RLock()
 	defer f.mapMut.RUnlock()
-	return f.RetMap, nil
+	if len(f.deactivated) == 0 {
+		return f.RetMap, nil
+	}
+	visible := make(Counts, len(f.RetMap))
+	for k, v := range f.RetMap {
+		if _, hidden := f.deactivated[k]; !hidden {
+			visible[k] = v
+		}
+	}
+	return visible, nil
 }
 
 var _ CountReader = &FakeCountReader{}

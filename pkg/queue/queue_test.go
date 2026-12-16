@@ -94,3 +94,48 @@ func TestRequestCountMonotonic(t *testing.T) {
 	r.Equal(int64(2), current[host].RequestCount,
 		"RequestCount should keep growing even after Decrease")
 }
+
+func TestDeactivateKeyPreservesInFlightAccounting(t *testing.T) {
+	memory := NewMemory()
+	memory.EnsureKey(hostName)
+
+	if err := memory.Increase(hostName, 1); err != nil {
+		t.Fatalf("Increase failed: %v", err)
+	}
+
+	// Deactivating hides the route from exported counts while keeping its live state.
+	memory.DeactivateKey(hostName)
+
+	hiddenCounts, err := memory.Current()
+	if err != nil {
+		t.Fatalf("Current failed: %v", err)
+	}
+	if _, visible := hiddenCounts[hostName]; visible {
+		t.Fatalf("expected deactivated key %q to be hidden from Current(), got %+v", hostName, hiddenCounts[hostName])
+	}
+
+	// Re-activating restores visibility with the original outstanding concurrency and request count.
+	memory.EnsureKey(hostName)
+
+	if err := memory.Increase(hostName, 1); err != nil {
+		t.Fatalf("second Increase failed: %v", err)
+	}
+	if err := memory.Decrease(hostName, 1); err != nil {
+		t.Fatalf("Decrease failed: %v", err)
+	}
+
+	promotedCounts, err := memory.Current()
+	if err != nil {
+		t.Fatalf("Current after promotion failed: %v", err)
+	}
+	got, visible := promotedCounts[hostName]
+	if !visible {
+		t.Fatalf("expected re-activated key %q to be visible in Current()", hostName)
+	}
+	if got.Concurrency != 1 {
+		t.Errorf("Concurrency = %d, want 1", got.Concurrency)
+	}
+	if got.RequestCount != 2 {
+		t.Errorf("RequestCount = %d, want 2", got.RequestCount)
+	}
+}

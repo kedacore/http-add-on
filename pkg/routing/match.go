@@ -43,8 +43,14 @@ func MatchHeaders(matchers []httpv1beta1.HeaderMatch, reqHeaders http.Header) bo
 // Supports exact match, wildcard prefix ("*.example.com"), and catch-all ("*" or "").
 // Hostnames are compared case-insensitively.
 func MatchAnyHost(reqHost string, hosts []string) bool {
+	if strings.Contains(reqHost, "/") {
+		return false
+	}
 	reqHost = normalizeHostname(reqHost)
 	for _, h := range hosts {
+		if strings.Contains(h, "/") {
+			continue
+		}
 		h = normalizeHostname(h)
 		if h == "*" || h == "" {
 			return true

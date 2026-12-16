@@ -32,6 +32,10 @@ type InterceptorRouteReconciler struct {
 func (r *InterceptorRouteReconciler) Reconcile(ctx context.Context, _ ctrl.Request) (ctrl.Result, error) {
 	logger := log.FromContext(ctx)
 
+	// List evaluates the operator's configured watch scope
+	// (KEDA_HTTP_OPERATOR_WATCH_NAMESPACE), which must match the interceptor's
+	// watch scope (KEDA_HTTP_WATCH_NAMESPACE) so Ready conditions reflect the
+	// exact route population evaluated by the interceptor.
 	var irList httpv1beta1.InterceptorRouteList
 	if err := r.List(ctx, &irList); err != nil {
 		logger.Error(err, "Failed to list InterceptorRoutes")
@@ -43,7 +47,7 @@ func (r *InterceptorRouteReconciler) Reconcile(ctx context.Context, _ ctrl.Reque
 	var errs []error
 	for i := range irList.Items {
 		ir := &irList.Items[i]
-		desired := desiredReadyCondition(ir, resolution.Conflicts)
+		desired := desiredReadyCondition(ir, resolution)
 		if !needsConditionUpdate(ir.Status.Conditions, desired) {
 			continue
 		}
@@ -61,9 +65,18 @@ func (r *InterceptorRouteReconciler) Reconcile(ctx context.Context, _ ctrl.Reque
 	return ctrl.Result{}, errors.Join(errs...)
 }
 
-func desiredReadyCondition(ir *httpv1beta1.InterceptorRoute, conflicts map[string]routing.RouteConflict) metav1.Condition {
+func desiredReadyCondition(ir *httpv1beta1.InterceptorRoute, resolution routing.RouteResolution) metav1.Condition {
 	key := k8s.ResourceKey(ir.Namespace, ir.Name)
-	if conflict, hasConflict := conflicts[key]; hasConflict {
+	if invalidMsg, isInvalid := resolution.InvalidHosts[key]; isInvalid {
+		return metav1.Condition{
+			Type:               httpv1beta1.ConditionTypeReady,
+			Status:             metav1.ConditionFalse,
+			ObservedGeneration: ir.Generation,
+			Reason:             httpv1beta1.ConditionReasonInvalidHost,
+			Message:            invalidMsg,
+		}
+	}
+	if conflict, hasConflict := resolution.Conflicts[key]; hasConflict {
 		return metav1.Condition{
 			Type:               httpv1beta1.ConditionTypeReady,
 			Status:             metav1.ConditionFalse,

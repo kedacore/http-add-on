@@ -547,3 +547,143 @@ func TestTableSignal_DeletingWinnerPromotesConflictedRoute(t *testing.T) {
 		t.Error("expected promoted route default/my-app-overwrite to be added to queue counter")
 	}
 }
+
+func TestTableRoute_RejectsCrossNamespaceHostSlashAlias(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	t1 := t0.Add(time.Minute)
+
+	legit := &httpv1beta1.InterceptorRoute{
+		Namespace:         "ns-a",
+		Name:              "legit",
+		CreationTimestamp: metav1.NewTime(t0),
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Target: httpv1beta1.TargetRef{Service: "legit-svc", Port: 8080},
+			Rules:  []httpv1beta1.RoutingRule{{Hosts: []string{"app.example.com"}}},
+		},
+	}
+	injected := &httpv1beta1.InterceptorRoute{
+		Namespace:         "ns-b",
+		Name:              "injected",
+		CreationTimestamp: metav1.NewTime(t1),
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Target: httpv1beta1.TargetRef{Service: "injected-svc", Port: 8080},
+			Rules:  []httpv1beta1.RoutingRule{{Hosts: []string{"app.example.com/admin"}}},
+		},
+	}
+
+	cl := newTestClient(legit, injected)
+	tbl := NewTable(cl, queue.NewMemory())
+
+	cancel := startTableAndWaitForSync(t, tbl)
+	defer cancel()
+
+	req, _ := http.NewRequest(http.MethodGet, "http://app.example.com/admin/secret", nil)
+	got := tbl.Route(req)
+	if got == nil || got.Namespace != "ns-a" || got.Name != "legit" {
+		t.Fatalf("expected request to route to ns-a/legit, got %v", got)
+	}
+}
+
+func TestTableSignal_PreservesInFlightConcurrencyAcrossDemotionAndPromotion(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	t1 := t0.Add(time.Minute)
+
+	older := &httpv1beta1.InterceptorRoute{
+		Namespace:         "ns-a",
+		Name:              "older",
+		CreationTimestamp: metav1.NewTime(t0),
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Target: httpv1beta1.TargetRef{Service: "svc-older", Port: 8080},
+			Rules:  []httpv1beta1.RoutingRule{{Hosts: []string{"older.example.com"}}},
+		},
+	}
+	newer := &httpv1beta1.InterceptorRoute{
+		Namespace:         "ns-b",
+		Name:              "newer",
+		CreationTimestamp: metav1.NewTime(t1),
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Target: httpv1beta1.TargetRef{Service: "svc-newer", Port: 8080},
+			Rules:  []httpv1beta1.RoutingRule{{Hosts: []string{"newer.example.com"}}},
+		},
+	}
+
+	cl := newTestClient(older, newer)
+	counter := queue.NewMemory()
+	tbl := NewTable(cl, counter)
+
+	cancel := startTableAndWaitForSync(t, tbl)
+	defer cancel()
+
+	newerKey := "ns-b/newer"
+	// Simulate an admitted slow in-flight request on newer.
+	if err := counter.Increase(newerKey, 1); err != nil {
+		t.Fatalf("Increase failed: %v", err)
+	}
+
+	// Edit older to temporarily conflict with newer's hostname.
+	var latestOlder httpv1beta1.InterceptorRoute
+	if err := cl.Get(t.Context(), client.ObjectKeyFromObject(older), &latestOlder); err != nil {
+		t.Fatalf("Get older failed: %v", err)
+	}
+	latestOlder.Spec.Rules = []httpv1beta1.RoutingRule{{Hosts: []string{"newer.example.com"}}}
+	if err := cl.Update(t.Context(), &latestOlder); err != nil {
+		t.Fatalf("Update older failed: %v", err)
+	}
+	tbl.Signal()
+
+	newerReq, _ := http.NewRequest(http.MethodGet, "http://newer.example.com/", nil)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if r := tbl.Route(newerReq); r != nil && r.Namespace == "ns-a" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// While conflicted, newer must be hidden from exported counts.
+	countsWhileConflicted, err := counter.Current()
+	if err != nil {
+		t.Fatalf("Current failed: %v", err)
+	}
+	if _, visible := countsWhileConflicted[newerKey]; visible {
+		t.Fatalf("expected conflicted route %q to be hidden from Current()", newerKey)
+	}
+
+	// Revert older so newer is promoted back while the first request is still in flight.
+	if err := cl.Get(t.Context(), client.ObjectKeyFromObject(older), &latestOlder); err != nil {
+		t.Fatalf("Get older failed: %v", err)
+	}
+	latestOlder.Spec.Rules = []httpv1beta1.RoutingRule{{Hosts: []string{"older.example.com"}}}
+	if err := cl.Update(t.Context(), &latestOlder); err != nil {
+		t.Fatalf("Update older failed: %v", err)
+	}
+	tbl.Signal()
+
+	deadline = time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if r := tbl.Route(newerReq); r != nil && r.Namespace == "ns-b" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Admit a second request on newer, then complete the first slow request.
+	if err := counter.Increase(newerKey, 1); err != nil {
+		t.Fatalf("second Increase failed: %v", err)
+	}
+	if err := counter.Decrease(newerKey, 1); err != nil {
+		t.Fatalf("Decrease failed: %v", err)
+	}
+
+	countsAfterPromotion, err := counter.Current()
+	if err != nil {
+		t.Fatalf("Current after promotion failed: %v", err)
+	}
+	got, visible := countsAfterPromotion[newerKey]
+	if !visible {
+		t.Fatalf("expected promoted route %q to be visible in Current()", newerKey)
+	}
+	if got.Concurrency != 1 {
+		t.Errorf("Concurrency = %d, want 1 (in-flight request preserved across demotion/promotion)", got.Concurrency)
+	}
+}

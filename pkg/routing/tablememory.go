@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"net/http"
 	"slices"
+	"strings"
 
 	iradix "github.com/hashicorp/go-immutable-radix/v2"
 
@@ -57,6 +58,10 @@ func (tm *TableMemory) Remember(ir *httpv1beta1.InterceptorRoute) *TableMemory {
 // Tries exact match first the hostname, then filter by headers and find the most specific match
 // then it moves to wildcards with similar header matching rule, finally catch-all.
 func (tm *TableMemory) Route(hostname, path string, headers http.Header) *httpv1beta1.InterceptorRoute {
+	if strings.Contains(hostname, "/") {
+		return nil
+	}
+
 	// Try exact match
 	if ir := tm.tryWithKey(NewKey(hostname, path), headers); ir != nil {
 		return ir

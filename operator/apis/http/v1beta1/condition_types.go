@@ -12,4 +12,6 @@ const (
 	ConditionReasonReconciled = "Reconciled"
 	// ConditionReasonRouteConflict indicates the InterceptorRoute conflicts with another route.
 	ConditionReasonRouteConflict = "RouteConflict"
+	// ConditionReasonInvalidHost indicates the InterceptorRoute specifies an invalid host pattern.
+	ConditionReasonInvalidHost = "InvalidHost"
 )

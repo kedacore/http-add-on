@@ -31,6 +31,8 @@ type RouteResolution struct {
 	Accepted []*httpv1beta1.InterceptorRoute
 	// Conflicts maps k8s.ResourceKey(namespace, name) to its RouteConflict for rejected routes.
 	Conflicts map[string]RouteConflict
+	// InvalidHosts maps k8s.ResourceKey(namespace, name) to a validation message for routes with malformed hosts.
+	InvalidHosts map[string]string
 }
 
 type ruleSignature struct {
@@ -40,15 +42,16 @@ type ruleSignature struct {
 }
 
 type compiledRoute struct {
-	ir      *httpv1beta1.InterceptorRoute
-	hosts   []string
-	rules   []ruleSignature
-	ruleSet map[ruleSignature]struct{}
+	ir          *httpv1beta1.InterceptorRoute
+	invalidHost string
+	hosts       []string
+	rules       []ruleSignature
+	ruleSet     map[ruleSignature]struct{}
 }
 
 // ResolveRoutes evaluates all InterceptorRoutes in deterministic precedence order
 // (oldest CreationTimestamp, then ascending Namespace, then ascending Name) and
-// partitions them into accepted routes and rejected conflicting routes.
+// partitions them into accepted routes and rejected (invalid or conflicting) routes.
 //
 // Each candidate is checked only against already-accepted routes so that a rejected
 // route never transitively blocks lower-precedence non-conflicting routes.
@@ -64,11 +67,19 @@ func ResolveRoutes(items []httpv1beta1.InterceptorRoute) RouteResolution {
 
 	accepted := make([]compiledRoute, 0, len(candidates))
 	res := RouteResolution{
-		Accepted:  make([]*httpv1beta1.InterceptorRoute, 0, len(candidates)),
-		Conflicts: make(map[string]RouteConflict),
+		Accepted:     make([]*httpv1beta1.InterceptorRoute, 0, len(candidates)),
+		Conflicts:    make(map[string]RouteConflict),
+		InvalidHosts: make(map[string]string),
 	}
 
 	for _, cand := range candidates {
+		if cand.invalidHost != "" {
+			res.InvalidHosts[k8s.ResourceKey(cand.ir.Namespace, cand.ir.Name)] = fmt.Sprintf(
+				"Invalid host %q: host must not contain '/'",
+				cand.invalidHost,
+			)
+			continue
+		}
 		if conflict, hasConflict := findConflict(cand, accepted); hasConflict {
 			res.Conflicts[k8s.ResourceKey(cand.ir.Namespace, cand.ir.Name)] = conflict
 			continue
@@ -90,10 +101,34 @@ func compareRoutePrecedence(a, b *httpv1beta1.InterceptorRoute) int {
 	return cmp.Compare(a.Name, b.Name)
 }
 
+func firstInvalidHost(ir *httpv1beta1.InterceptorRoute) (string, bool) {
+	for _, rule := range ir.Spec.Rules {
+		for _, h := range rule.Hosts {
+			if strings.Contains(h, "/") {
+				return h, true
+			}
+		}
+	}
+	for _, sr := range ir.Spec.StaticRoutes {
+		for _, rule := range sr.Rules {
+			for _, h := range rule.Hosts {
+				if strings.Contains(h, "/") {
+					return h, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
 func compileRoute(ir *httpv1beta1.InterceptorRoute) compiledRoute {
 	cr := compiledRoute{
 		ir:      ir,
 		ruleSet: make(map[ruleSignature]struct{}),
+	}
+	if badHost, invalid := firstInvalidHost(ir); invalid {
+		cr.invalidHost = badHost
+		return cr
 	}
 	if len(ir.Spec.Rules) == 0 {
 		return cr
@@ -177,7 +212,7 @@ func checkCrossNamespaceConflict(cand, winner compiledRoute) (string, bool) {
 	for _, candHost := range cand.hosts {
 		for _, winHost := range winner.hosts {
 			if hostsOverlap(candHost, winHost) {
-				return fmt.Sprintf("host %q overlaps with host %q in namespace %q", candHost, winHost, winner.ir.Namespace), true
+				return fmt.Sprintf("host %q overlaps with an existing route in namespace %q", candHost, winner.ir.Namespace), true
 			}
 		}
 	}

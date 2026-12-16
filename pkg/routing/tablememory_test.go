@@ -848,3 +848,32 @@ func runRouteTest(t *testing.T, stored []*httpv1beta1.InterceptorRoute, reqHost,
 		t.Errorf("route=%q, want=%q", route.Name, want.Name)
 	}
 }
+
+func TestRoute_RejectsSlashInHostBoundary(t *testing.T) {
+	legit := &httpv1beta1.InterceptorRoute{
+		Name: "legit",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts: []string{"app.example.com"},
+				Paths: []httpv1beta1.PathMatch{{Value: "/"}},
+			}},
+		},
+	}
+	injected := &httpv1beta1.InterceptorRoute{
+		Name: "injected",
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts: []string{"app.example.com/admin"},
+			}},
+		},
+	}
+
+	tm := NewTableMemory().Remember(legit).Remember(injected)
+
+	if got := tm.Route("app.example.com", "/admin/users", nil); got == nil || got.Name != "legit" {
+		t.Fatalf("expected /admin/users on app.example.com to match legit, got %v", got)
+	}
+	if got := tm.Route("app.example.com/admin", "/", nil); got != nil {
+		t.Fatalf("expected request hostname containing '/' to be rejected, got %q", got.Name)
+	}
+}

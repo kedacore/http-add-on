@@ -339,3 +339,27 @@ func TestInterceptorRouteReconcile_PromotesPeerWhenWinnerDeletedOrUpdated(t *tes
 		}
 	})
 }
+
+func TestInterceptorRouteReconcile_RejectsSlashInHost(t *testing.T) {
+	ir := &httpv1beta1.InterceptorRoute{
+		Namespace:  "default",
+		Name:       "bad-host-route",
+		Generation: 1,
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Target: httpv1beta1.TargetRef{Service: "my-svc", Port: 8080},
+			Rules:  []httpv1beta1.RoutingRule{{Hosts: []string{"app.example.com/admin"}}},
+		},
+	}
+
+	cl, reconciler := newControllerTestSetup(ir)
+	if _, err := reconciler.Reconcile(t.Context(), ctrl.Request{
+		Namespace: "default", Name: "bad-host-route",
+	}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	cond := assertReadyCondition(t, cl, "default", "bad-host-route", metav1.ConditionFalse, httpv1beta1.ConditionReasonInvalidHost)
+	if !strings.Contains(cond.Message, "app.example.com/admin") {
+		t.Errorf("expected message %q to mention invalid host", cond.Message)
+	}
+}
