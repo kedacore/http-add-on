@@ -10,4 +10,6 @@ const (
 const (
 	// ConditionReasonReconciled indicates reconciliation completed successfully.
 	ConditionReasonReconciled = "Reconciled"
+	// ConditionReasonRouteConflict indicates the InterceptorRoute conflicts with another route.
+	ConditionReasonRouteConflict = "RouteConflict"
 )

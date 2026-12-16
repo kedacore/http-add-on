@@ -28,10 +28,11 @@ func (f *Framework) CreateInterceptorRoute(name string, app *TestApp, opts ...IR
 
 // CreateInterceptorRouteNoWait creates an InterceptorRoute without waiting for
 // reconciliation or informer sync.
-func (f *Framework) CreateInterceptorRouteNoWait(name string, app *TestApp, opts ...IROption) {
+func (f *Framework) CreateInterceptorRouteNoWait(name string, app *TestApp, opts ...IROption) *httpv1beta1.InterceptorRoute {
 	f.t.Helper()
 	ir := f.newInterceptorRoute(name, app, opts...)
 	f.createResource(ir)
+	return ir
 }
 
 // newInterceptorRoute builds an InterceptorRoute struct with sensible e2e defaults.
@@ -184,19 +185,30 @@ func (f *Framework) UpdateInterceptorRoute(ir *httpv1beta1.InterceptorRoute, opt
 // interceptor's informer to pick up the route.
 func (f *Framework) waitForInterceptorRouteReady(ir *httpv1beta1.InterceptorRoute) {
 	f.t.Helper()
+	f.WaitForInterceptorRouteCondition(ir, metav1.ConditionTrue, httpv1beta1.ConditionReasonReconciled)
+}
+
+// WaitForInterceptorRouteCondition polls the InterceptorRoute until its Ready
+// condition reaches the expected status and reason for the current generation,
+// then waits briefly for the interceptor's informer to sync.
+func (f *Framework) WaitForInterceptorRouteCondition(ir *httpv1beta1.InterceptorRoute, wantStatus metav1.ConditionStatus, wantReason string) metav1.Condition {
+	f.t.Helper()
 
 	obj := &httpv1beta1.InterceptorRoute{
 		Name:      ir.Name,
 		Namespace: ir.Namespace,
 	}
 
+	var matched metav1.Condition
 	err := wait.For(
 		conditions.New(f.client.Resources()).ResourceMatch(obj, func(object k8s.Object) bool {
 			route := object.(*httpv1beta1.InterceptorRoute)
 			for _, c := range route.Status.Conditions {
 				if c.Type == httpv1beta1.ConditionTypeReady &&
-					c.Status == metav1.ConditionTrue &&
+					c.Status == wantStatus &&
+					c.Reason == wantReason &&
 					c.ObservedGeneration >= route.Generation {
+					matched = c
 					return true
 				}
 			}
@@ -205,12 +217,13 @@ func (f *Framework) waitForInterceptorRouteReady(ir *httpv1beta1.InterceptorRout
 		wait.WithTimeout(defaultWaitTimeout),
 	)
 	if err != nil {
-		f.t.Fatalf("timed out waiting for InterceptorRoute %s/%s to become ready: %v",
-			ir.Namespace, ir.Name, err)
+		f.t.Fatalf("timed out waiting for InterceptorRoute %s/%s Ready=%s (%s): %v",
+			ir.Namespace, ir.Name, wantStatus, wantReason, err)
 	}
 
 	// The operator's Ready status confirms the resource is in the API server,
 	// but the interceptor rebuilds its routing table asynchronously via its
 	// own informer. Allow a brief window for the interceptor to sync.
 	time.Sleep(2 * time.Second)
+	return matched
 }

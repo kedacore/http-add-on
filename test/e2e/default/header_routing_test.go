@@ -26,6 +26,7 @@ func TestHeaderRouting(t *testing.T) {
 
 			irFoo := f.CreateInterceptorRoute("ir-foo", appFoo,
 				h.IRWithRules(httpv1beta1.RoutingRule{
+					Hosts: []string{f.Hostname()},
 					Headers: []httpv1beta1.HeaderMatch{{
 						Name:  "X-Route",
 						Value: new("foo"),
@@ -34,6 +35,7 @@ func TestHeaderRouting(t *testing.T) {
 			)
 			irBar := f.CreateInterceptorRoute("ir-bar", appBar,
 				h.IRWithRules(httpv1beta1.RoutingRule{
+					Hosts: []string{f.Hostname()},
 					Headers: []httpv1beta1.HeaderMatch{{
 						Name:  "X-Route",
 						Value: new("bar"),

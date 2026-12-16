@@ -369,3 +369,181 @@ func TestTableSignal_DeletedObjectBecomesUnroutable(t *testing.T) {
 		t.Errorf("expected queue counter to NOT have key %q after deletion", key)
 	}
 }
+
+func TestTableRoute_ExcludesConflictedRoutes(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	t1 := t0.Add(time.Minute)
+
+	t.Run("same-namespace same target service cannot expose extra path", func(t *testing.T) {
+		winner := &httpv1beta1.InterceptorRoute{
+			Namespace:         "default",
+			Name:              "my-app",
+			CreationTimestamp: metav1.NewTime(t0),
+			Spec: httpv1beta1.InterceptorRouteSpec{
+				Target: httpv1beta1.TargetRef{Service: "my-app-svc", Port: 8080},
+				Rules: []httpv1beta1.RoutingRule{{
+					Hosts: []string{"app.example.com"},
+					Paths: []httpv1beta1.PathMatch{{Value: "/api"}},
+				}},
+			},
+		}
+		conflicted := &httpv1beta1.InterceptorRoute{
+			Namespace:         "default",
+			Name:              "my-app-overwrite",
+			CreationTimestamp: metav1.NewTime(t1),
+			Spec: httpv1beta1.InterceptorRouteSpec{
+				Target: httpv1beta1.TargetRef{Service: "my-app-svc", Port: 8080},
+				Rules: []httpv1beta1.RoutingRule{{
+					Hosts: []string{"app.example.com"},
+					Paths: []httpv1beta1.PathMatch{{Value: "/somethingelse"}},
+				}},
+			},
+		}
+
+		cl := newTestClient(winner, conflicted)
+		counter := queue.NewMemory()
+		tbl := NewTable(cl, counter)
+
+		cancel := startTableAndWaitForSync(t, tbl)
+		defer cancel()
+
+		apiReq, _ := http.NewRequest(http.MethodGet, "http://app.example.com/api", nil)
+		if got := tbl.Route(apiReq); got == nil || got.Name != "my-app" {
+			t.Fatalf("expected /api to route to my-app, got %v", got)
+		}
+
+		otherReq, _ := http.NewRequest(http.MethodGet, "http://app.example.com/somethingelse", nil)
+		if got := tbl.Route(otherReq); got != nil {
+			t.Fatalf("expected /somethingelse from conflicted route to be unroutable, got %s/%s", got.Namespace, got.Name)
+		}
+
+		counts, err := counter.Current()
+		if err != nil {
+			t.Fatalf("failed to get current counts: %v", err)
+		}
+		if _, exists := counts["default/my-app"]; !exists {
+			t.Error("expected queue counter to track accepted route default/my-app")
+		}
+		if _, exists := counts["default/my-app-overwrite"]; exists {
+			t.Error("expected queue counter to exclude conflicted route default/my-app-overwrite")
+		}
+	})
+
+	t.Run("cross-namespace newer route with longer path and header cannot hijack traffic", func(t *testing.T) {
+		legit := &httpv1beta1.InterceptorRoute{
+			Namespace:         "ns-a",
+			Name:              "legit",
+			CreationTimestamp: metav1.NewTime(t0),
+			Spec: httpv1beta1.InterceptorRouteSpec{
+				Target: httpv1beta1.TargetRef{Service: "legit-svc", Port: 8080},
+				Rules:  []httpv1beta1.RoutingRule{{Hosts: []string{"app.example.com"}}},
+			},
+		}
+		hijack := &httpv1beta1.InterceptorRoute{
+			Namespace:         "ns-b",
+			Name:              "hijack",
+			CreationTimestamp: metav1.NewTime(t1),
+			Spec: httpv1beta1.InterceptorRouteSpec{
+				Target: httpv1beta1.TargetRef{Service: "hijack-svc", Port: 8080},
+				Rules: []httpv1beta1.RoutingRule{{
+					Hosts:   []string{"app.example.com"},
+					Paths:   []httpv1beta1.PathMatch{{Value: "/admin"}},
+					Headers: []httpv1beta1.HeaderMatch{{Name: "X-Hijack", Value: new("1")}},
+				}},
+			},
+		}
+
+		cl := newTestClient(legit, hijack)
+		counter := queue.NewMemory()
+		tbl := NewTable(cl, counter)
+
+		cancel := startTableAndWaitForSync(t, tbl)
+		defer cancel()
+
+		req, _ := http.NewRequest(http.MethodGet, "http://app.example.com/admin", nil)
+		req.Header.Set("X-Hijack", "1")
+		got := tbl.Route(req)
+		if got == nil || got.Namespace != "ns-a" || got.Name != "legit" {
+			t.Fatalf("expected request to still route to ns-a/legit, got %v", got)
+		}
+
+		counts, err := counter.Current()
+		if err != nil {
+			t.Fatalf("failed to get current counts: %v", err)
+		}
+		if _, exists := counts["ns-b/hijack"]; exists {
+			t.Error("expected queue counter to exclude conflicted route ns-b/hijack")
+		}
+	})
+}
+
+func TestTableSignal_DeletingWinnerPromotesConflictedRoute(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	t1 := t0.Add(time.Minute)
+
+	winner := &httpv1beta1.InterceptorRoute{
+		Namespace:         "default",
+		Name:              "my-app",
+		CreationTimestamp: metav1.NewTime(t0),
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Target: httpv1beta1.TargetRef{Service: "my-app-svc", Port: 8080},
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts: []string{"app.example.com"},
+				Paths: []httpv1beta1.PathMatch{{Value: "/api"}},
+			}},
+		},
+	}
+	standby := &httpv1beta1.InterceptorRoute{
+		Namespace:         "default",
+		Name:              "my-app-overwrite",
+		CreationTimestamp: metav1.NewTime(t1),
+		Spec: httpv1beta1.InterceptorRouteSpec{
+			Target: httpv1beta1.TargetRef{Service: "my-app-svc", Port: 8080},
+			Rules: []httpv1beta1.RoutingRule{{
+				Hosts: []string{"app.example.com"},
+				Paths: []httpv1beta1.PathMatch{{Value: "/somethingelse"}},
+			}},
+		},
+	}
+
+	cl := newTestClient(winner, standby)
+	counter := queue.NewMemory()
+	tbl := NewTable(cl, counter)
+
+	cancel := startTableAndWaitForSync(t, tbl)
+	defer cancel()
+
+	standbyReq, _ := http.NewRequest(http.MethodGet, "http://app.example.com/somethingelse", nil)
+	if got := tbl.Route(standbyReq); got != nil {
+		t.Fatalf("expected conflicted route to be unroutable before winner deletion, got %v", got)
+	}
+
+	if err := cl.Delete(t.Context(), winner); err != nil {
+		t.Fatalf("failed to delete winner: %v", err)
+	}
+	tbl.Signal()
+
+	deadline := time.Now().Add(5 * time.Second)
+	var promoted *httpv1beta1.InterceptorRoute
+	for time.Now().Before(deadline) {
+		promoted = tbl.Route(standbyReq)
+		if promoted != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if promoted == nil || promoted.Name != "my-app-overwrite" {
+		t.Fatalf("expected my-app-overwrite to be promoted after winner deletion, got %v", promoted)
+	}
+
+	counts, err := counter.Current()
+	if err != nil {
+		t.Fatalf("failed to get current counts: %v", err)
+	}
+	if _, exists := counts["default/my-app"]; exists {
+		t.Error("expected deleted winner default/my-app to be removed from queue counter")
+	}
+	if _, exists := counts["default/my-app-overwrite"]; !exists {
+		t.Error("expected promoted route default/my-app-overwrite to be added to queue counter")
+	}
+}

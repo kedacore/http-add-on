@@ -51,11 +51,12 @@ func (t *table) refreshMemory(ctx context.Context) error {
 			return fmt.Errorf("failed to list InterceptorRoutes: %w", err)
 		}
 
-		tm := NewTableMemory()
-		currentKeys := make(map[string]struct{})
+		resolution := ResolveRoutes(irList.Items)
 
-		for i := range irList.Items {
-			ir := &irList.Items[i]
+		tm := NewTableMemory()
+		currentKeys := make(map[string]struct{}, len(resolution.Accepted))
+
+		for _, ir := range resolution.Accepted {
 			key := k8s.ResourceKey(ir.Namespace, ir.Name)
 
 			currentKeys[key] = struct{}{}

@@ -42,6 +42,7 @@ This changelog keeps track of work items that have been completed and are ready 
 
 ### Fixes
 
+- **General**: Detect conflicting `InterceptorRoute` resources across and within namespaces, mark losing routes `Ready=False` (`RouteConflict`), and exclude them from the interceptor routing table ([#1859](https://github.com/kedacore/http-add-on/pull/1859))
 - **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
 
 ### Deprecations
