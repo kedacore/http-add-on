@@ -6,7 +6,10 @@ import (
 	"context"
 	"crypto/x509"
 	"testing"
+	"time"
 
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/e2e-framework/klient"
 	"sigs.k8s.io/e2e-framework/klient/k8s"
 )
@@ -41,6 +44,31 @@ func NewFramework(ctx context.Context, t *testing.T) *Framework {
 // Namespace returns the per-test namespace name.
 func (f *Framework) Namespace() string {
 	return f.namespace
+}
+
+// CreateSecondaryNamespace creates an additional e2e-labeled namespace scoped to
+// the current test, registers cleanup on test completion, and returns a Framework
+// targeting that namespace.
+func (f *Framework) CreateSecondaryNamespace(prefix string) *Framework {
+	f.t.Helper()
+
+	ns := randomName("e2e-" + prefix)
+	nsObj := &corev1.Namespace{
+		Name:   ns,
+		Labels: e2eLabels,
+	}
+	f.createResource(nsObj)
+	f.t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := f.client.Resources().Delete(ctx, nsObj); err != nil && !apierrors.IsNotFound(err) {
+			f.t.Logf("warning: failed to delete secondary namespace %s: %v", ns, err)
+		}
+	})
+
+	secondary := *f
+	secondary.namespace = ns
+	return &secondary
 }
 
 // Hostname returns a unique hostname scoped to this test's namespace to avoid hostname conflicts.

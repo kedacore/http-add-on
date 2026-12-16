@@ -51,18 +51,30 @@ func (t *table) refreshMemory(ctx context.Context) error {
 			return fmt.Errorf("failed to list InterceptorRoutes: %w", err)
 		}
 
-		tm := NewTableMemory()
-		currentKeys := make(map[string]struct{})
+		resolution := ResolveRoutes(irList.Items)
 
+		tm := NewTableMemory()
+		acceptedKeys := make(map[string]struct{}, len(resolution.Accepted))
+		for _, ir := range resolution.Accepted {
+			key := k8s.ResourceKey(ir.Namespace, ir.Name)
+			acceptedKeys[key] = struct{}{}
+
+			tm = tm.Remember(ir)
+			t.queueCounter.EnsureKey(key)
+		}
+
+		// Keep counter entries alive for all existing InterceptorRoutes so
+		// temporary conflict demotions do not discard live in-flight request
+		// accounting; non-accepted routes are hidden from exported counts and
+		// entries are deleted only when the InterceptorRoute itself disappears.
+		currentKeys := make(map[string]struct{}, len(irList.Items))
 		for i := range irList.Items {
 			ir := &irList.Items[i]
 			key := k8s.ResourceKey(ir.Namespace, ir.Name)
-
 			currentKeys[key] = struct{}{}
-
-			tm = tm.Remember(ir)
-
-			t.queueCounter.EnsureKey(key)
+			if _, accepted := acceptedKeys[key]; !accepted {
+				t.queueCounter.DeactivateKey(key)
+			}
 		}
 
 		for key := range t.previousKeys {

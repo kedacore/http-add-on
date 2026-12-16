@@ -1,6 +1,8 @@
 package config
 
 import (
+	"fmt"
+	"os"
 	"time"
 
 	"github.com/caarlos0/env/v11"
@@ -10,7 +12,9 @@ import (
 // and admin server
 type Serving struct {
 	// WatchNamespace is the namespace to watch for new InterceptorRoutes.
-	// Leave this empty to watch InterceptorRoutes in all namespaces.
+	// Leave this empty to watch InterceptorRoutes in all namespaces. Must
+	// match the operator's KEDA_HTTP_OPERATOR_WATCH_NAMESPACE so conflict
+	// resolution and Ready status evaluate the same route population.
 	WatchNamespace string `env:"KEDA_HTTP_WATCH_NAMESPACE" envDefault:""`
 	// ProxyPort is the port that the public proxy should run on
 	ProxyPort int `env:"KEDA_HTTP_PROXY_PORT,required"`
@@ -66,8 +70,30 @@ type Serving struct {
 	ColdStartMaxPendingRequests int `env:"KEDA_HTTP_COLD_START_MAX_PENDING_REQUESTS" envDefault:"0"`
 }
 
+// ParseServing parses standard serving configuration from environment variables.
+func ParseServing() (Serving, error) {
+	cfg, err := env.ParseAs[Serving]()
+	if err != nil {
+		return Serving{}, err
+	}
+
+	proxyNS, proxySet := os.LookupEnv("KEDA_HTTP_WATCH_NAMESPACE")
+	opNS, opSet := os.LookupEnv("KEDA_HTTP_OPERATOR_WATCH_NAMESPACE")
+	if proxySet && opSet && proxyNS != opNS {
+		return Serving{}, fmt.Errorf(
+			"mismatched watch namespaces: KEDA_HTTP_WATCH_NAMESPACE=%q does not match KEDA_HTTP_OPERATOR_WATCH_NAMESPACE=%q",
+			proxyNS, opNS,
+		)
+	}
+	if !proxySet && opSet {
+		cfg.WatchNamespace = opNS
+	}
+
+	return cfg, nil
+}
+
 // MustParseServing parses standard configs and returns the
 // newly created config. It panics if parsing fails.
 func MustParseServing() Serving {
-	return env.Must(env.ParseAs[Serving]())
+	return env.Must(ParseServing())
 }

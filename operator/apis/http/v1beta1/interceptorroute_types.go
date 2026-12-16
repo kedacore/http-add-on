@@ -48,6 +48,7 @@ type RoutingRule struct {
 	// +listType=set
 	// +kubebuilder:validation:MaxItems=16
 	// +kubebuilder:validation:items:MaxLength=253
+	// +kubebuilder:validation:items:Pattern=`^[^/]*$`
 	Hosts []string `json:"hosts,omitzero"`
 	// Match any of these path prefixes. When multiple paths match,
 	// the longest prefix wins.

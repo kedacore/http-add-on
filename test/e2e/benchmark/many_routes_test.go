@@ -23,13 +23,12 @@ func TestThroughputWithManyRoutes(t *testing.T) {
 		}).
 		Setup(func(ctx context.Context, t *testing.T, cfg *envconf.Config) context.Context {
 			f := h.NewFramework(ctx, t)
-			app := f.CreateTestApp("route-filler-app", h.AppWithReplicas(1))
 
 			t.Logf("creating %d filler InterceptorRoutes", benchCfg.RouteCount)
 			for i := range benchCfg.RouteCount {
 				f.CreateInterceptorRouteNoWait(
 					fmt.Sprintf("filler-%d-ir", i),
-					app,
+					&h.TestApp{Name: fmt.Sprintf("route-filler-app-%d", i), Port: 8080},
 					h.IRWithHosts(fmt.Sprintf("filler-%d.example.com", i)),
 				)
 			}
