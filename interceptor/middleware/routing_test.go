@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"context"
+	"crypto/x509"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -142,7 +144,7 @@ var _ = Describe("RoutingMiddleware", func() {
 
 				routingTable.Memory[host] = irTLS
 				tlsMiddleware.ServeHTTP(w, r)
-				Expect(capturedServerName).To(Equal("my-svc.default"))
+				Expect(capturedServerName).To(Equal("my-svc.default.svc"))
 			})
 		})
 
@@ -350,6 +352,61 @@ var _ = Describe("RoutingMiddleware", func() {
 		})
 	})
 })
+
+func TestRouting_ResolveUpstreamURL(t *testing.T) {
+	tests := map[string]struct {
+		tlsEnabled bool
+		wantURL    string
+	}{
+		"http upstream uses <svc>.<ns>": {
+			wantURL: "http://backend.demo:8443",
+		},
+		"https upstream uses <svc>.<ns>.svc": {
+			tlsEnabled: true,
+			wantURL:    "https://backend.demo.svc:8443",
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			// A numeric port avoids the Service lookup, so no reader is needed.
+			rm := &Routing{tlsEnabled: tc.tlsEnabled}
+			upstream, err := rm.resolveUpstreamURL(context.Background(), httpv1beta1.ServiceRef{
+				Name: "backend",
+				Port: 8443,
+			}, "demo")
+			if err != nil {
+				t.Fatalf("resolveUpstreamURL: %v", err)
+			}
+			if got := upstream.String(); got != tc.wantURL {
+				t.Fatalf("upstream URL: got %q, want %q", got, tc.wantURL)
+			}
+		})
+	}
+}
+
+// TestRouting_HTTPSUpstreamMatchesServiceCertificate is a regression test for
+// https://github.com/kedacore/http-add-on/issues/1860: service certificates
+// (e.g. OpenShift service-serving certs) list "<svc>.<ns>.svc" and
+// "<svc>.<ns>.svc.cluster.local" but not "<svc>.<ns>".
+func TestRouting_HTTPSUpstreamMatchesServiceCertificate(t *testing.T) {
+	rm := &Routing{tlsEnabled: true}
+	upstream, err := rm.resolveUpstreamURL(context.Background(), httpv1beta1.ServiceRef{
+		Name: "backend",
+		Port: 8443,
+	}, "demo")
+	if err != nil {
+		t.Fatalf("resolveUpstreamURL: %v", err)
+	}
+
+	cert := &x509.Certificate{DNSNames: []string{
+		"backend.demo.svc",
+		"backend.demo.svc.cluster.local",
+	}}
+	if err := cert.VerifyHostname(upstream.Hostname()); err != nil {
+		t.Fatalf("upstream %s does not match the service certificate: %v", upstream, err)
+	}
+}
 
 func TestRouting_PopulatesRouteInfo(t *testing.T) {
 	tests := map[string]struct {
