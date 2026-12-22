@@ -3,8 +3,10 @@ package middleware
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -156,12 +158,20 @@ func (rm *Routing) resolveUpstreamURL(ctx context.Context, svc httpv1beta.Servic
 	}
 
 	scheme := "http"
+	host := svc.Name + "." + namespace
 	if rm.tlsEnabled {
 		scheme = "https"
+		// Service certificates (e.g. OpenShift service-serving certificates)
+		// cover "<svc>.<ns>.svc" but not "<svc>.<ns>". The upstream host is
+		// also captured as the TLS server name for SNI and certificate
+		// verification (except when direct-pod routing tunnels through an
+		// HTTP(S) proxy, where net/http uses the rewritten pod-IP URL host).
+		// Unlike ".svc.cluster.local", it doesn't depend on the cluster domain.
+		host += ".svc"
 	}
 
 	return &url.URL{
 		Scheme: scheme,
-		Host:   fmt.Sprintf("%s.%s:%d", svc.Name, namespace, port),
+		Host:   net.JoinHostPort(host, strconv.Itoa(int(port))),
 	}, nil
 }

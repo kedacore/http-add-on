@@ -33,6 +33,7 @@ This changelog keeps track of work items that have been completed and are ready 
 
 - **General**: Remove the deprecated HTTPScaledObject (v1alpha1) API; use InterceptorRoute instead. ([#1596](https://github.com/kedacore/http-add-on/issues/1596))
 - **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
+- **Interceptor**: Connect to HTTPS backends as `<service>.<namespace>.svc` instead of `<service>.<namespace>`, so service certificates such as OpenShift service-serving certificates pass hostname verification; backend certificates must now cover `<service>.<namespace>.svc` ([#1860](https://github.com/kedacore/http-add-on/issues/1860))
 
 ### New
 

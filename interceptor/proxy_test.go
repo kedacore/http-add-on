@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,6 +43,7 @@ var testEndpointSlice = &discov1.EndpointSlice{
 	Namespace:   "test-namespace",
 	Labels:      map[string]string{discov1.LabelServiceName: "test-service"},
 	AddressType: discov1.AddressTypeIPv4,
+	Ports:       []discov1.EndpointPort{{Port: new(int32(80))}},
 	Endpoints:   []discov1.Endpoint{{Addresses: []string{"1.2.3.4"}}},
 }
 
@@ -272,6 +274,73 @@ func TestProxyHandler_TLSBackend(t *testing.T) {
 	}
 }
 
+// TestProxyHandler_TLSBackendVerification drives requests through the full
+// handler chain to a TLS backend with Go's certificate verification enabled.
+// The backend always presents its configured certificate so negative cases
+// exercise client-side x509 hostname verification, while GetConfigForClient
+// records the SNI sent by the interceptor. Both service-URL and direct-pod
+// routing modes are covered.
+// Regression test for https://github.com/kedacore/http-add-on/issues/1860.
+func TestProxyHandler_TLSBackendVerification(t *testing.T) {
+	const wantSNI = "test-service.test-namespace.svc"
+
+	tests := map[string]struct {
+		dnsNames   []string
+		wantStatus int
+	}{
+		"service certificate": {
+			dnsNames:   []string{"test-service.test-namespace.svc", "test-service.test-namespace.svc.cluster.local"},
+			wantStatus: http.StatusOK,
+		},
+		"certificate without the .svc name": {
+			dnsNames:   []string{"test-service", "test-service.test-namespace"},
+			wantStatus: http.StatusBadGateway,
+		},
+		"certificate for another service": {
+			dnsNames:   []string{"other-service.test-namespace.svc"},
+			wantStatus: http.StatusBadGateway,
+		},
+	}
+
+	for _, directPodRouting := range []bool{false, true} {
+		mode := "service-url"
+		if directPodRouting {
+			mode = "direct-pod"
+		}
+		t.Run(mode, func(t *testing.T) {
+			for name, tc := range tests {
+				t.Run(name, func(t *testing.T) {
+					var gotSNI atomic.Pointer[string]
+					h := newProxyTestHarness(t, harnessConfig{
+						tlsEnabled:          true,
+						directPodRouting:    directPodRouting,
+						backendCertDNSNames: tc.dnsNames,
+						onClientHello: func(hello *tls.ClientHelloInfo) {
+							sni := hello.ServerName
+							gotSNI.Store(&sni)
+						},
+					})
+
+					resp := h.doRequest(t, http.MethodGet, "/api/resource", testHost)
+					defer resp.Body.Close()
+
+					if resp.StatusCode != tc.wantStatus {
+						t.Errorf("status = %d, want %d", resp.StatusCode, tc.wantStatus)
+					}
+					sni := gotSNI.Load()
+					if sni == nil || *sni != wantSNI {
+						var got string
+						if sni != nil {
+							got = *sni
+						}
+						t.Errorf("SNI = %q, want %q", got, wantSNI)
+					}
+				})
+			}
+		})
+	}
+}
+
 // proxyTestHarness provides a configured proxy handler for testing.
 type proxyTestHarness struct {
 	Handler    http.Handler
@@ -282,11 +351,17 @@ type proxyTestHarness struct {
 
 type harnessConfig struct {
 	backendHandler        http.Handler
+	directPodRouting      bool
 	enableColdStartHeader bool
 	simulateColdStart     bool
 	tlsEnabled            bool
 	tracingEnabled        bool
 	useBlockingQueue      bool
+	// backendCertDNSNames, when set together with tlsEnabled, makes the backend
+	// serve a certificate for these names and enables outbound verification
+	// against its CA (instead of skipping verification).
+	backendCertDNSNames []string
+	onClientHello       func(*tls.ClientHelloInfo)
 }
 
 // newProxyTestHarness creates a test harness with the full handler chain.
@@ -311,9 +386,28 @@ func newProxyTestHarness(t *testing.T, cfg harnessConfig) *proxyTestHarness {
 
 	// Create test backend
 	var backend *httptest.Server
-	if cfg.tlsEnabled {
+	var servingTLS, outboundTLS *tls.Config
+	switch {
+	case cfg.tlsEnabled && cfg.backendCertDNSNames != nil:
+		cert, caPool := testutil.GenerateCert(t, cfg.backendCertDNSNames, nil)
+		backend = httptest.NewUnstartedServer(cfg.backendHandler)
+		backend.TLS = &tls.Config{
+			Certificates: []tls.Certificate{cert},
+			GetConfigForClient: func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+				if cfg.onClientHello != nil {
+					cfg.onClientHello(hello)
+				}
+				return nil, nil
+			},
+		}
+		backend.StartTLS()
+		servingTLS = &tls.Config{InsecureSkipVerify: true}
+		outboundTLS = &tls.Config{RootCAs: caPool}
+	case cfg.tlsEnabled:
 		backend = httptest.NewTLSServer(cfg.backendHandler)
-	} else {
+		servingTLS = &tls.Config{InsecureSkipVerify: true}
+		outboundTLS = servingTLS
+	default:
 		backend = httptest.NewServer(cfg.backendHandler)
 	}
 	t.Cleanup(backend.Close)
@@ -359,10 +453,6 @@ func newProxyTestHarness(t *testing.T, cfg harnessConfig) *proxyTestHarness {
 	routingTable.Memory[testHost] = ir
 
 	// Build handler using production function
-	var tlsCfg *tls.Config
-	if cfg.tlsEnabled {
-		tlsCfg = &tls.Config{InsecureSkipVerify: true}
-	}
 	handler := BuildProxyHandler(&ProxyHandlerConfig{
 		Logger:       logr.Discard(),
 		Queue:        fakeQueue,
@@ -375,9 +465,12 @@ func newProxyTestHarness(t *testing.T, cfg harnessConfig) *proxyTestHarness {
 			Request:        60 * time.Second,
 			ResponseHeader: 5 * time.Second,
 		},
-		Serving:             config.Serving{EnableColdStartHeader: cfg.enableColdStartHeader},
-		ServingTLS:          tlsCfg,
-		OutboundTLS:         tlsCfg,
+		Serving: config.Serving{
+			DirectPodRouting:      cfg.directPodRouting,
+			EnableColdStartHeader: cfg.enableColdStartHeader,
+		},
+		ServingTLS:          servingTLS,
+		OutboundTLS:         outboundTLS,
 		Tracing:             config.Tracing{Enabled: cfg.tracingEnabled},
 		Instruments:         metrics.NewNoopInstruments(),
 		dialAddressOverride: backend.Listener.Addr().String(),
