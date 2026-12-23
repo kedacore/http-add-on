@@ -42,6 +42,7 @@ This changelog keeps track of work items that have been completed and are ready 
 
 ### Fixes
 
+- **General**: Report shadowed `InterceptorRoute` rules in status (`PartiallyShadowed` / `RouteConflict`) and disallow `/` in hosts ([#1859](https://github.com/kedacore/http-add-on/pull/1859))
 - **General**: TODO ([#TODO](https://github.com/kedacore/http-add-on/issues/TODO))
 
 ### Deprecations
