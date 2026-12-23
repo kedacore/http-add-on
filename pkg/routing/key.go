@@ -72,6 +72,9 @@ func newKeysFromRoutingRule(rule httpv1beta1.RoutingRule) Keys {
 	keys := make([]Key, 0, len(hosts)*len(paths))
 
 	for _, hostname := range hosts {
+		if strings.Contains(hostname, "/") {
+			continue
+		}
 		hostname = normalizeHostname(hostname)
 		if isCatchAllHostname(hostname) {
 			hostname = catchAllHostKey

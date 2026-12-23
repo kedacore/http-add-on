@@ -209,6 +209,7 @@ spec:
                         take priority over less specific ones.
                       items:
                         maxLength: 253
+                        pattern: ^[^/]*$
                         type: string
                       maxItems: 16
                       type: array
@@ -387,6 +388,7 @@ spec:
                               take priority over less specific ones.
                             items:
                               maxLength: 253
+                              pattern: ^[^/]*$
                               type: string
                             maxItems: 16
                             type: array

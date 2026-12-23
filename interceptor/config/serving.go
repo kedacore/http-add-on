@@ -10,7 +10,10 @@ import (
 // and admin server
 type Serving struct {
 	// WatchNamespace is the namespace to watch for new InterceptorRoutes.
-	// Leave this empty to watch InterceptorRoutes in all namespaces.
+	// Leave this empty to watch InterceptorRoutes in all namespaces. Should
+	// match the operator's KEDA_HTTP_OPERATOR_WATCH_NAMESPACE so conflict
+	// status reported on InterceptorRoutes reflects the exact route population
+	// served by the interceptor.
 	WatchNamespace string `env:"KEDA_HTTP_WATCH_NAMESPACE" envDefault:""`
 	// ProxyPort is the port that the public proxy should run on
 	ProxyPort int `env:"KEDA_HTTP_PROXY_PORT,required"`

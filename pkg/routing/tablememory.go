@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"net/http"
 	"slices"
+	"strings"
 
 	iradix "github.com/hashicorp/go-immutable-radix/v2"
 
@@ -57,6 +58,10 @@ func (tm *TableMemory) Remember(ir *httpv1beta1.InterceptorRoute) *TableMemory {
 // Tries exact match first the hostname, then filter by headers and find the most specific match
 // then it moves to wildcards with similar header matching rule, finally catch-all.
 func (tm *TableMemory) Route(hostname, path string, headers http.Header) *httpv1beta1.InterceptorRoute {
+	if strings.Contains(hostname, "/") {
+		return nil
+	}
+
 	// Try exact match
 	if ir := tm.tryWithKey(NewKey(hostname, path), headers); ir != nil {
 		return ir
@@ -118,17 +123,8 @@ func remember(store *store, key Key, ir *httpv1beta1.InterceptorRoute, headers [
 			return diff
 		}
 
-		// then by creation timestamp, older first
-		if diff := a.ir.CreationTimestamp.Compare(b.ir.CreationTimestamp.Time); diff != 0 {
-			return diff
-		}
-
-		// tiebreaker by namespace/name, lexicographically (descending)
-		if diff := cmp.Compare(b.ir.Namespace, a.ir.Namespace); diff != 0 {
-			return diff
-		}
-
-		return cmp.Compare(b.ir.Name, a.ir.Name)
+		// then by creation timestamp (older first) and namespace/name
+		return compareRoutePrecedence(a.ir, b.ir)
 	})
 
 	newRadix, _, _ := store.Insert(key, existing)
